@@ -51,7 +51,12 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
             }
             Kind.LIFT -> ski.lifts.filter { it.open && it.id in e.groups[0] }.mapNotNull { l ->
                 val sp = l.span
-                if (sp == null) Go(t, null, l) else if (t < sp.last) Go(maxOf(t, sp.first), sp.last, l) else null
+                when {
+                    // A cable car from the valley: by its timetable, from 6:00 to 23:00, with no closing time of its own to show.
+                    sp == null -> if (t < Lift.TIMETABLE.last) Go(maxOf(t, Lift.TIMETABLE.first), null, l) else null
+                    t < sp.last -> Go(maxOf(t, sp.first), sp.last, l)
+                    else -> null
+                }
             }.minByOrNull { it.dep }
             Kind.RUN -> {
                 val open = e.groups.map { g -> ski.slopes.filter { it.open && it.id in g && allowed(it) } }

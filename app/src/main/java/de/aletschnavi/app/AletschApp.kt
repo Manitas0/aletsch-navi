@@ -4,6 +4,7 @@ import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import androidx.work.Configuration
+import androidx.work.WorkManager
 import de.aletschnavi.app.work.Alerts
 import de.aletschnavi.app.work.RefreshWorker
 
@@ -22,5 +23,7 @@ class AletschApp : Application(), Configuration.Provider {
         }
         getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
         RefreshWorker.schedule(this)
+        // Version 1.0 planned its warnings as background jobs; alarms do it now.
+        WorkManager.getInstance(this).cancelAllWorkByTag("route-alerts")
     }
 }

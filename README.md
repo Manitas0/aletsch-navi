@@ -17,19 +17,20 @@ Braucht Android 8.0 oder neuer.
 ## Was die App kann
 
 - **Navi**: Ziel wählen, optional ein Zwischenziel, Abfahrt- oder Ankunftszeit, Tempo (Gemütlich / Normal / Zügig) und Pisten (Alle / Ohne Schwarz / Nur Blau).
-  - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation) oder auf einer Piste fährst (dann geht's ab deren Ende weiter).
+  - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation), auf einer Piste fährst oder in einem Lift sitzt. Auf Piste oder Lift geht die Route ab deren Ende weiter.
   - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten.
   - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Zu: Lift X“).
 - **Lifte / Pisten**: Was jetzt offen ist und bis wann. Umschalten auf alle.
 - **Mehr**: Schlittelwege und Winterwanderwege.
-- **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst.
+- **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst – als Alarm, also pünktlich, auch wenn das Handy in der Tasche schläft. Nach einem Neustart des Handys werden sie wieder gestellt.
 - **Widget**: Schlittelpiste offen/zu und wie viele Lifte und Pisten jetzt offen sind.
-- **Daten**: Der Statusbericht wird alle 30 Minuten im Hintergrund und beim Öffnen geladen (ca. 40 KB). Ohne Netz zeigt die App den letzten Stand.
+- **Daten**: Der Statusbericht wird beim Öffnen und bei offener App alle 15 Minuten geladen (ca. 40 KB). Mit Widget zusätzlich alle 30 Minuten im Hintergrund, von 6 bis 22 Uhr. Ohne Netz zeigt die App den letzten Stand und sagt, von wann er ist.
+- **Akku**: GPS läuft nur, solange die App auf dem Bildschirm ist.
 
 ## Grenzen
 
 - Alle Zeiten sind Schätzungen. Pisten zählen nur von 9 bis 17 Uhr.
-- Die Talbahnen (Mörel, Betten, Fiesch) und der Zug haben im Bericht keine Betriebszeiten. Dort steht „Fahrplan prüfen“.
+- Die Talbahnen (Mörel, Betten, Fiesch) und der Zug haben im Bericht keine Betriebszeiten. Die App nimmt 6 bis 23 Uhr an; dort steht „Fahrplan prüfen“.
 - Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von swisstopo.
 - Keine offizielle App der Aletsch Arena.
 

@@ -20,6 +20,10 @@ object LocationTracker {
         ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
+    /** Whether the precise location is allowed (on Android 12 and later a person can allow only the approximate one). */
+    fun hasPrecise(context: Context): Boolean =
+        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
+
     /** Whether location is switched on in the phone's settings. */
     fun isOn(context: Context): Boolean =
         runCatching { LocationManagerCompat.isLocationEnabled(context.getSystemService(Context.LOCATION_SERVICE) as LocationManager) }.getOrDefault(true)

@@ -6,10 +6,21 @@ data class Lift(val id: String, val name: String, val open: Boolean, val hours: 
     val span: IntRange?
         get() = hours?.split("–")?.takeIf { it.size == 2 }?.let { minuteOf(it[0])..minuteOf(it[1]) }
 
-    /** Open at minute [at] of the day: open on the page, and within its hours if it has any. */
-    fun openAt(at: Int): Boolean = open && (span?.let { at >= it.first && at < it.last } ?: true)
+    /** Without hours on the page: a cable car from the valley, running to a timetable. */
+    val timetable: Boolean get() = span == null
+
+    /**
+     * Open at minute [at] of the day: open on the page, and within its hours. The cable cars from the valley have no hours
+     * on the page; they count from 6:00 to 23:00, like the trains in the valley (their timetable is the one to check).
+     */
+    fun openAt(at: Int): Boolean = open && (span ?: TIMETABLE).let { at >= it.first && at < it.last }
 
     val closes: String? get() = hours?.substringAfter("–")
+
+    companion object {
+        /** When the cable cars from the valley are taken to run: 6:00 to 23:00. */
+        val TIMETABLE = 360..1380
+    }
 }
 
 /** A slope (or a sledging run) with its number ("47a", or "" without), name, length, level and state. */

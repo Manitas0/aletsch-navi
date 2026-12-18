@@ -58,6 +58,9 @@ object StatusParser {
         val km = RUN_KM.find(near.substring(0, word.range.first))?.groupValues?.get(1)?.replace(",", ".")?.toDoubleOrNull()
         val up = UPDATE.find(text)
         val month = up?.let { MONTHS.indexOf(it.groupValues[2].lowercase()) } ?: -1
+        val lifts = liftsOf(lines)
+        // A page without lifts has changed beyond reading: better the last good report than an empty one.
+        if (lifts.size < 5) throw ParseException("Keine Lifte gefunden")
         return Status(
             run = when {
                 Regex("open|geöffnet|offen").containsMatchIn(w) -> "open"
@@ -66,7 +69,7 @@ object StatusParser {
             },
             km = km ?: 11.0,
             stamp = if (up != null && month >= 0) Stamp(up.groupValues[1].toInt(), month + 1, up.groupValues[4]) else null,
-            lifts = liftsOf(lines),
+            lifts = lifts,
             slopes = sectionOf(lines, SLOPE_HEAD, ::slopesFrom),
             walks = sectionOf(lines, WALK_HEAD, ::namesFrom),
             sleds = sectionOf(lines, SLED_HEAD, ::slopesFrom),

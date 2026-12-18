@@ -1,10 +1,15 @@
-@file:OptIn(ExperimentalMaterial3Api::class)
+@file:OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 
 package de.aletschnavi.app.ui
 
 import android.Manifest
+import android.app.Activity
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
+import android.provider.Settings
+import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -12,9 +17,12 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -63,13 +71,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import de.aletschnavi.app.data.Lift
 import de.aletschnavi.app.data.Slope
@@ -91,8 +102,24 @@ import de.aletschnavi.app.nav.Where
 fun App(ui: Ui, act: UiActions, startTab: Int = 0) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
-    val askGps = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r -> act.onGpsPermission(r.values.any { it }) }
-    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted -> if (granted) act.scheduleAlerts() }
+    // Denied for good (asked twice, or "don't ask again"): Android shows no dialog any more, so the app's settings open.
+    // Choosing the approximate location at first is no such denial; asking for the precise one after it is.
+    var upgrade by remember { mutableStateOf(false) }
+    val askGps = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { r ->
+        act.onGpsPermission(r.values.any { it })
+        val activity = context as? Activity
+        fun forGood(p: String) = activity != null && !ActivityCompat.shouldShowRequestPermissionRationale(activity, p)
+        val fine = r[Manifest.permission.ACCESS_FINE_LOCATION] == true
+        val coarse = r[Manifest.permission.ACCESS_COARSE_LOCATION] == true
+        if (!fine && forGood(Manifest.permission.ACCESS_FINE_LOCATION) && (upgrade || (!coarse && forGood(Manifest.permission.ACCESS_COARSE_LOCATION)))) {
+            Toast.makeText(context, "Erlaube den genauen Standort in den Einstellungen der App", Toast.LENGTH_LONG).show()
+            openAppSettings(context)
+        }
+    }
+    val askNotify = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) act.scheduleAlerts()
+        else Toast.makeText(context, "Ohne Benachrichtigungen kann die App nicht warnen", Toast.LENGTH_LONG).show()
+    }
     val alerts = {
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
             askNotify.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -118,25 +145,43 @@ fun App(ui: Ui, act: UiActions, startTab: Int = 0) {
         bottomBar = {
             NavigationBar {
                 listOf("Navi" to "🧭", "Lifte" to "🚡", "Pisten" to "⛷️", "Mehr" to "🛷").forEachIndexed { i, (label, icon) ->
-                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(icon, fontSize = 20.sp) }, label = { Text(label) })
+                    NavigationBarItem(selected = tab == i, onClick = { tab = i }, icon = { Text(icon, Modifier.clearAndSetSemantics {}, fontSize = 20.sp) }, label = { Text(label) })
                 }
             }
         },
     ) { pad ->
-        Box(Modifier.padding(pad)) {
+        // On a tablet or a phone on its side the content keeps a readable width.
+        Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.widthIn(max = 640.dp)) {
             when (tab) {
-                0 -> NaviTab(ui, act, askGps = { askGps.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION)) }, askAlerts = alerts)
+                0 -> NaviTab(ui, act, askGps = {
+                    upgrade = ui.gpsAllowed
+                    askGps.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+                }, askAlerts = alerts)
                 1 -> LiftsTab(ui)
                 2 -> SlopesTab(ui)
                 else -> MoreTab(ui)
             }
+            }
         }
+    }
+}
+
+private fun openAppSettings(context: android.content.Context) {
+    runCatching {
+        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)))
     }
 }
 
 private fun stampText(ui: Ui): String {
     val snap = ui.snapshot ?: return if (ui.loading) "Lade Statusbericht …" else "Noch kein Stand"
     return standOf(snap.fetchedAt)
+}
+
+/** The day of the report when it is not from today, like "17.12.". */
+private fun oldReport(ui: Ui): String? {
+    val at = java.time.Instant.ofEpochMilli(ui.snapshot?.fetchedAt ?: return null).atZone(AppViewModel.ZURICH).toLocalDate()
+    return if (at == java.time.LocalDate.now(AppViewModel.ZURICH)) null else "${at.dayOfMonth}.${at.monthValue}."
 }
 
 private fun skiNow(now: Int) = now >= Network.RUN_HOURS.first && now < Network.RUN_HOURS.last
@@ -150,13 +195,16 @@ private fun NaviTab(ui: Ui, act: UiActions, askGps: () -> Unit, askAlerts: () ->
     var pick by remember { mutableStateOf<String?>(null) }   // "start", "goal" or "via"
     var time by remember { mutableStateOf<String?>(null) }   // "depart" or "arrive"
     LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        ui.error?.let { e -> item { Notice(e) } }
+        val old = oldReport(ui)?.let { day -> "Der Stand ist vom $day – heute kann anderes offen sein." }
+        listOfNotNull(ui.error, old).takeIf { it.isNotEmpty() }?.let { lines -> item { Notice(lines.joinToString("\n")) } }
         item { RunCard(ui) }
         item { PlanCard(ui, act, onPick = { pick = it }, onTime = { time = it }, askGps = askGps) }
         resultItems(ui, act, askAlerts)
     }
+    val windowHeight = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
     pick?.let { which ->
         PlacePicker(
+            listHeight = (windowHeight * 0.45f).coerceIn(200.dp, 380.dp),
             title = when (which) { "start" -> "Start"; "via" -> "Über (Zwischenziel)"; else -> "Ziel" },
             allowGps = which == "start",
             onPick = { key ->
@@ -169,7 +217,7 @@ private fun NaviTab(ui: Ui, act: UiActions, askGps: () -> Unit, askAlerts: () ->
     time?.let { which ->
         TimeDialog(
             title = if (which == "depart") "Abfahrt" else "Ankunft spätestens",
-            initial = if (which == "depart") ui.query.departAt else ui.query.arriveBy,
+            initial = if (which == "depart") ui.departAt else ui.query.arriveBy,
             now = ui.now,
             noneLabel = if (which == "depart") "Jetzt" else "Keine",
             onPick = { m -> act.update { q -> if (which == "depart") q.copy(departAt = m) else q.copy(arriveBy = m) }; time = null },
@@ -192,7 +240,7 @@ private fun RunCard(ui: Ui) {
     val open = s?.run == "open"
     Card(colors = CardDefaults.cardColors(containerColor = if (open) MaterialTheme.colorScheme.secondaryContainer else MaterialTheme.colorScheme.surfaceContainer)) {
         Row(Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("🛷", fontSize = 34.sp)
+            Text("🛷", Modifier.clearAndSetSemantics {}, fontSize = 34.sp)
             Spacer(Modifier.width(14.dp))
             Column(Modifier.weight(1f)) {
                 Text(
@@ -223,7 +271,7 @@ private fun PlanCard(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)) {
         Column(Modifier.padding(vertical = 8.dp)) {
             Row(Modifier.fillMaxWidth().clickable { onPick("start") }.padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("📍", fontSize = 20.sp)
+                Text("📍", Modifier.clearAndSetSemantics {}, fontSize = 20.sp)
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Start", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -231,28 +279,31 @@ private fun PlanCard(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (
                         ui.startNote ?: if (ui.gpsAllowed) "Suche GPS …" else "Mein Standort (GPS) oder Ort wählen",
                         style = MaterialTheme.typography.bodyLarge,
                     )
-                    if (q.start == null && ui.accuracy != null && ui.accuracy > 50) {
+                    if (q.start == null && ui.accuracy != null && ui.accuracy > 50 && ui.accuracy <= ROUGH_METERS) {
                         Text("GPS ungenau (± ${ui.accuracy.toInt()} m)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
                 Text("Ändern", color = MaterialTheme.colorScheme.primary, style = MaterialTheme.typography.labelLarge)
             }
-            if (!ui.gpsAllowed && q.start == null) {
-                Button(onClick = askGps, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) { Text("GPS verwenden") }
+            if (q.start == null && (!ui.gpsAllowed || ui.roughOnly)) {
+                Button(onClick = askGps, modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)) {
+                    Text(if (!ui.gpsAllowed) "GPS verwenden" else "Genaue Ortung erlauben")
+                }
             }
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
             PlaceRow("🏁", "Ziel", q.goal?.let(Network::name) ?: "Ziel wählen", bold = q.goal != null, onClick = { onPick("goal") }, onClear = null)
             PlaceRow("↪️", "Über (optional)", q.via?.let(Network::name) ?: "Zwischenziel wählen", bold = false, onClick = { onPick("via") },
                 onClear = q.via?.let { { act.update { it.copy(via = null) } } })
             HorizontalDivider(Modifier.padding(horizontal = 16.dp))
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip(onClick = { onTime("depart") }, label = { Text("Abfahrt " + (q.departAt?.let(::hhmm) ?: "jetzt")) })
+            // Rows that wrap, so that large text never pushes a chip off the screen.
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                AssistChip(onClick = { onTime("depart") }, label = { Text("Abfahrt " + (ui.departAt?.let(::hhmm) ?: "jetzt")) })
                 AssistChip(onClick = { onTime("arrive") }, label = { Text("Ankunft bis " + (q.arriveBy?.let(::hhmm) ?: "–")) })
             }
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Pace.entries.forEach { p -> FilterChip(selected = q.pace == p, onClick = { act.update { it.copy(pace = p) } }, label = { Text(p.label) }) }
             }
-            Row(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FlowRow(Modifier.padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Levels.entries.forEach { l -> FilterChip(selected = q.levels == l, onClick = { act.update { it.copy(levels = l) } }, label = { Text(l.label) }) }
             }
         }
@@ -262,7 +313,7 @@ private fun PlanCard(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (
 @Composable
 private fun PlaceRow(icon: String, label: String, value: String, bold: Boolean, onClick: () -> Unit, onClear: (() -> Unit)?) {
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(start = 16.dp, end = 4.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(icon, fontSize = 20.sp)
+        Text(icon, Modifier.clearAndSetSemantics {}, fontSize = 20.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
             Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -279,15 +330,18 @@ private data class Verdict(val title: String, val meta: String?, val tone: Tone)
 private fun verdictOf(ui: Ui): Verdict? {
     val q = ui.query
     return when (val p = ui.plan ?: return null) {
-        is Plan.Shut -> Verdict(if (q.departAt == null) "Jetzt nicht erreichbar" else "Um ${hhmm(q.departAt)} nicht erreichbar", p.why, Tone.BAD)
+        is Plan.Shut -> Verdict(ui.departAt?.let { "Um ${hhmm(it)} nicht erreichbar" } ?: "Jetzt nicht erreichbar", p.why, Tone.BAD)
         is Plan.Route -> {
             val by = q.arriveBy
             val spare = p.spare
             when {
-                p.steps.isEmpty() -> Verdict("Du bist schon da", null, Tone.GOOD)
+                // On a piste, a lift or a short walk away from the goal.
+                p.steps.isEmpty() -> if (p.end > ui.now + 1) Verdict("Gleich da · an ca. ${hhmm(p.end)}", null, Tone.GOOD) else Verdict("Du bist schon da", null, Tone.GOOD)
                 by != null && p.end > by -> Verdict("Bis ${hhmm(by)} nicht zu schaffen", "an ca. ${hhmm(p.end)} · ${p.end - by} Min zu spät", Tone.BAD)
                 by != null && by - p.end < 10 -> Verdict("Knapp bis ${hhmm(by)}", "an ca. ${hhmm(p.end)} · nur ${by - p.end} Min Reserve" + if (spare < 30) " · ein Lift wird knapp" else "", Tone.WARN)
                 by != null -> Verdict("Schaffst du bis ${hhmm(by)}", "an ca. ${hhmm(p.end)} · ${by - p.end} Min Reserve" + if (spare < 30) " · ein Lift wird knapp" else "", if (spare < 30) Tone.WARN else Tone.GOOD)
+                // The first lift or train leaves only much later (at night, early in the morning).
+                p.steps.first().wait >= 60 -> Verdict("Erst ab ${hhmm(p.steps.first().dep)} möglich", "an ca. ${hhmm(p.end)}", Tone.WARN)
                 spare >= 30 -> Verdict("Schaffst du · an ca. ${hhmm(p.end)}", null, Tone.GOOD)
                 else -> Verdict("Knapp · nur $spare Min Puffer", "an ca. ${hhmm(p.end)}", Tone.WARN)
             }
@@ -306,6 +360,9 @@ private fun LazyListScope.resultItems(ui: Ui, act: UiActions, askAlerts: () -> U
                     !ui.gpsAllowed -> "Wähle einen Start oder erlaube GPS."
                     !ui.locationOn -> "Der Standort ist am Handy ausgeschaltet. Schalte ihn ein oder wähle einen Start."
                     ui.where is Where.Far -> "Du bist nicht im Skigebiet. Wähle einen Start."
+                    ui.accuracy != null && ui.accuracy > ROUGH_METERS ->
+                        if (ui.roughOnly) "Mit dem ungefähren Standort weiss die App nicht, wo du genau bist. Erlaube die genaue Ortung oder wähle einen Start."
+                        else "Das GPS ist noch ungenau. Warte kurz oder wähle einen Start."
                     else -> "Warte auf GPS … oder wähle einen Start."
                 },
             )
@@ -322,17 +379,35 @@ private fun LazyListScope.resultItems(ui: Ui, act: UiActions, askAlerts: () -> U
                 }
                 items(plan.steps) { s -> val (t, m) = stepLines(s); StepRow(emoji(s.edge.kind), t, m, s.slopes.map { g -> g.first() }) }
                 item { Text("Zeiten sind Schätzungen, Warten auf Öffnungszeiten eingerechnet.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                item {
-                    if (ui.alerts > 0) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("🔔 ${ui.alerts} Warnung${if (ui.alerts == 1) "" else "en"} vor Liftschluss geplant", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                            TextButton(onClick = act::cancelAlerts) { Text("Aus") }
-                        }
-                    } else if (plan.steps.any { it.edge.kind == Kind.LIFT && it.close != null }) {
-                        OutlinedButton(onClick = askAlerts) { Text("🔔 15 Min vor Liftschluss warnen") }
-                    }
-                }
+                item { AlertsRow(ui, plan, act, askAlerts) }
             }
+        }
+    }
+    // Warnings planned earlier stay in view, and can be switched off, whatever the route shows now.
+    val plan = ui.plan
+    if (ui.alerts != null && !(ui.snapshot != null && q.goal != null && ui.startKey != null && plan is Plan.Route && plan.steps.isNotEmpty())) {
+        item { AlertsRow(ui, null, act, askAlerts) }
+    }
+}
+
+/** The warnings before a lift closes: planned (for which goal, and how many still ahead), or the button to plan them. */
+@Composable
+private fun AlertsRow(ui: Ui, plan: Plan.Route?, act: UiActions, askAlerts: () -> Unit) {
+    val a = ui.alerts
+    val canWarn = plan != null && plan.steps.any { it.edge.kind == Kind.LIFT && it.close != null && it.close - 15 > ui.now }
+    Column {
+        if (a != null) {
+            val left = a.times.count { it > ui.now }
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "🔔 $left ${if (left == 1) "Warnung" else "Warnungen"} vor Liftschluss für den Weg nach ${Network.name(a.goal)}",
+                    Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium,
+                )
+                TextButton(onClick = act::cancelAlerts) { Text("Aus") }
+            }
+        }
+        if (canWarn && a?.goal != ui.query.goal) {
+            OutlinedButton(onClick = askAlerts) { Text(if (a == null) "🔔 15 Min vor Liftschluss warnen" else "🔔 Für diesen Weg warnen") }
         }
     }
 }
@@ -376,7 +451,7 @@ private fun stepLines(s: Step): Pair<String, String> {
 @Composable
 private fun StepRow(icon: String, title: String, meta: String, levels: List<Slope>) {
     Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.Top) {
-        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(40.dp).background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape).clearAndSetSemantics {}, contentAlignment = Alignment.Center) {
             Text(icon, fontSize = 20.sp)
         }
         Spacer(Modifier.width(12.dp))
@@ -405,7 +480,7 @@ private fun LevelBadge(p: Slope) {
 // ---------- pickers ----------
 
 @Composable
-private fun PlacePicker(title: String, allowGps: Boolean, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+private fun PlacePicker(listHeight: androidx.compose.ui.unit.Dp, title: String, allowGps: Boolean, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
     var search by remember { mutableStateOf("") }
     val f = Planner.norm(search)
     val places = Network.PLACES.sortedBy { it.name }.filter { p -> f.isEmpty() || p.names.any { Planner.norm(it).contains(f) } }
@@ -417,8 +492,7 @@ private fun PlacePicker(title: String, allowGps: Boolean, onPick: (String?) -> U
             Column {
                 OutlinedTextField(value = search, onValueChange = { search = it }, singleLine = true, leadingIcon = { Icon(Icons.Default.Search, null) },
                     placeholder = { Text("Ort suchen") }, modifier = Modifier.fillMaxWidth())
-                // A fixed height: the dialog keeps its size while the list is filtered, and never measures to the list.
-                val listHeight = (LocalConfiguration.current.screenHeightDp * 0.45f).coerceIn(200f, 380f).dp
+                // A fixed height from the app's window: the dialog keeps its size while the list is filtered.
                 LazyColumn(Modifier.fillMaxWidth().padding(top = 8.dp).height(listHeight)) {
                     if (allowGps && f.isEmpty()) item {
                         ListItem(headlineContent = { Text("📍 Mein Standort (GPS)") }, modifier = Modifier.clickable { onPick(null) })
@@ -469,7 +543,7 @@ private fun FilterRow(onlyOpen: Boolean, onChange: (Boolean) -> Unit, counts: St
 
 private fun liftState(l: Lift, now: Int): Pair<String, Boolean> {
     if (!l.open) return "zu" to false
-    val sp = l.span ?: return "nach Fahrplan" to true
+    val sp = l.span ?: return if (l.openAt(now)) "nach Fahrplan" to true else "Fahrplan prüfen" to false
     return when {
         now < sp.first -> "ab ${hhmm(sp.first)}" to false
         now >= sp.last -> "zu seit ${hhmm(sp.last)}" to false

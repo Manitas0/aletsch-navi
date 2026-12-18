@@ -11,6 +11,8 @@ import de.aletschnavi.app.data.OsmData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.LatLon
+import de.aletschnavi.app.nav.Motion
+import de.aletschnavi.app.work.AlertPlan
 import de.aletschnavi.app.nav.Levels
 import de.aletschnavi.app.ui.AletschTheme
 import de.aletschnavi.app.ui.App
@@ -39,7 +41,8 @@ class ScreenshotTest {
     @get:Rule val rule = createComposeRule()
 
     private val html = javaClass.getResource("/winter.html")!!.readText()
-    private val fetched = ZonedDateTime.of(2026, 12, 18, 9, 58, 0, 0, AppViewModel.ZURICH).toInstant().toEpochMilli()
+    // Loaded today at 9:58, so that no notice of an old report shows (but in the test of that notice).
+    private val fetched = ZonedDateTime.now(AppViewModel.ZURICH).withHour(9).withMinute(58).toInstant().toEpochMilli()
     private val snap = Snapshot(StatusParser.read(html), fetched)
     private val osm by lazy { OsmData.load(ApplicationProvider.getApplicationContext()) }
 
@@ -51,8 +54,8 @@ class ScreenshotTest {
         override fun onGpsPermission(granted: Boolean) {}
     }
 
-    private fun ui(q: Query, now: Int, gps: Boolean = false, here: LatLon? = null, alerts: Int = 0) =
-        buildUi(snap, false, null, gps, true, here, here?.let { 6f }, q, now, alerts, osm)
+    private fun ui(q: Query, now: Int, gps: Boolean = false, here: LatLon? = null, motion: Motion? = null, alerts: AlertPlan? = null, s: Snapshot = snap) =
+        buildUi(s, now, q, osm, gps = gps, here = here, accuracy = here?.let { 6f }, motion = motion, alerts = alerts)
 
     private fun shot(name: String, ui: Ui, tab: Int = 0, dark: Boolean = false, tall: Boolean = false) {
         if (tall) RuntimeEnvironment.setQualifiers("w411dp-h1500dp")
@@ -69,7 +72,7 @@ class ScreenshotTest {
 
     @Test fun naviViaArriveByDark() = shot(
         "03_navi_via_arrive_by_dark",
-        ui(Query(goal = "FA", via = "BH", start = "RA", departAt = 600, arriveBy = 690, levels = Levels.NO_BLACK), now = 590, alerts = 2),
+        ui(Query(goal = "FA", via = "BH", start = "RA", departAt = 600, arriveBy = 690, levels = Levels.NO_BLACK), now = 590, alerts = AlertPlan("FA", listOf(945, 975))),
         dark = true, tall = true,
     )
 
@@ -78,6 +81,29 @@ class ScreenshotTest {
     @Test fun naviTight() = shot("05_navi_tight", ui(Query(goal = "FA", start = "RA"), now = 935), tall = true)
 
     @Test fun naviNight() = shot("06_navi_night", ui(Query(goal = "FA", start = "RA"), now = 1300), dark = true)
+
+    /** Riding lift M up to the Bettmerhorn (halfway, heading north-east), the goal Fiescheralp. */
+    @Test fun naviOnLift() = shot(
+        "13_navi_on_lift",
+        ui(Query(goal = "FA"), now = 630, gps = true, here = LatLon(46.40131, 8.07075), motion = Motion(4.5, 26.0)), tall = true,
+    )
+
+    /** Large text (150 %) on a small phone: the chips wrap and nothing runs off the screen. */
+    @Config(qualifiers = "w360dp-h1600dp-xhdpi")
+    @Test fun largeText() {
+        RuntimeEnvironment.setFontScale(1.5f)
+        shot("14_large_text", ui(Query(goal = "BH", start = "RA", arriveBy = 690), now = 630))
+    }
+
+    /** A report from yesterday, with no connection. */
+    @Test fun oldReport() = shot(
+        "15_old_report",
+        ui(Query(goal = "BH", start = "RA"), now = 540, s = snap.copy(fetchedAt = System.currentTimeMillis() - 26 * 3_600_000L))
+            .copy(error = "Keine Verbindung – letzter Stand wird gezeigt"),
+    )
+
+    /** Late at night the first cable car leaves at 6:00: the verdict says so instead of "Schaffst du". */
+    @Test fun naviEarlyMorning() = shot("16_navi_early_morning", ui(Query(goal = "FA", start = "BA"), now = 45))
 
     @Test fun lifts() = shot("07_lifts", ui(Query(), now = 630), tab = 1)
 

@@ -1,5 +1,6 @@
 package de.aletschnavi.app.data
 
+import androidx.core.content.edit
 import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -24,8 +25,11 @@ class StatusRepository(context: Context) {
         val html = try { download(StatusParser.URL) } catch (e: IOException) { download(StatusParser.URL_FALLBACK) }
         val status = StatusParser.read(html)   // throws if the page has changed beyond reading: the last good page stays
         val now = System.currentTimeMillis()
-        file.writeText(html)
-        prefs.edit().putLong("fetchedAt", now).apply()
+        // Written aside and then put in place, so that the app, the widget and the background job never read half a page.
+        val part = File.createTempFile("status", ".part", app.filesDir)
+        part.writeText(html)
+        if (!part.renameTo(file)) { file.writeText(html); part.delete() }
+        prefs.edit { putLong("fetchedAt", now) }
         Snapshot(status, now)
     }
 
