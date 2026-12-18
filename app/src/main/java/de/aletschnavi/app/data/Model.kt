@@ -1,0 +1,53 @@
+package de.aletschnavi.app.data
+
+/** A lift from the status page: its code ("A1", "X"), name, state and hours ("9:00–16:30", null when the page gives none). */
+data class Lift(val id: String, val name: String, val open: Boolean, val hours: String?) {
+    /** Opening and closing minute of the day, or null without hours. */
+    val span: IntRange?
+        get() = hours?.split("–")?.takeIf { it.size == 2 }?.let { minuteOf(it[0])..minuteOf(it[1]) }
+
+    /** Open at minute [at] of the day: open on the page, and within its hours if it has any. */
+    fun openAt(at: Int): Boolean = open && (span?.let { at >= it.first && at < it.last } ?: true)
+
+    val closes: String? get() = hours?.substringAfter("–")
+}
+
+/** A slope (or a sledging run) with its number ("47a", or "" without), name, length, level and state. */
+data class Slope(val id: String, val name: String, val km: Double?, val level: String?, val open: Boolean)
+
+/** A winter walk with its name and state. */
+data class Walk(val name: String, val open: Boolean)
+
+/** The time of the report: day, month and "21:28". */
+data class Stamp(val day: Int, val month: Int, val time: String)
+
+/** All the status page says. [run] is "open", "soon" or "closed" for the sledging run Fiescheralp – Lax. */
+data class Status(
+    val run: String,
+    val km: Double,
+    val stamp: Stamp?,
+    val lifts: List<Lift>,
+    val slopes: List<Slope>,
+    val walks: List<Walk>,
+    val sleds: List<Slope>,
+)
+
+fun minuteOf(hhmm: String): Int {
+    val parts = hhmm.trim().split(":")
+    return (parts.getOrNull(0)?.toIntOrNull() ?: 0) * 60 + (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+}
+
+/** "9:05" for a minute of the day. */
+fun hhmm(m: Int): String {
+    val d = ((m % 1440) + 1440) % 1440
+    return "${d / 60}:${(d % 60).toString().padStart(2, '0')}"
+}
+
+/** When the report was loaded: "Stand 9:58", or with the date when that was not today ("Stand 17.12. 16:05"). */
+fun standOf(fetchedAt: Long, now: Long = System.currentTimeMillis()): String {
+    val zone = java.time.ZoneId.of("Europe/Zurich")
+    val at = java.time.Instant.ofEpochMilli(fetchedAt).atZone(zone)
+    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+    val time = "${at.hour}:${at.minute.toString().padStart(2, '0')}"
+    return if (at.toLocalDate() == today) "Stand $time" else "Stand ${at.dayOfMonth}.${at.monthValue}. $time"
+}

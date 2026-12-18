@@ -1,0 +1,61 @@
+# Aletsch Navi
+
+Android-App für die Aletsch Arena: Status der Schlittelpiste Fiescheralp – Lax, alle Lifte und Pisten live und eine Navi mit GPS, die nur über offene Lifte und Pisten plant.
+
+## Installieren (APK)
+
+1. `Aletsch-Navi-1.0.apk` aufs Handy laden (z. B. aus dem Chat herunterladen).
+2. Die Datei antippen. Android fragt, ob die App (Chrome oder „Dateien“) **unbekannte Apps installieren** darf → erlauben.
+3. **Installieren** tippen. Falls Play Protect warnt („unbekannter Entwickler“): **Trotzdem installieren**. Die App ist nicht im Play Store, darum kommt diese Warnung.
+4. Beim ersten Öffnen:
+   - **Standort** erlauben („Bei Nutzung der App“), für den Start per GPS.
+   - **Benachrichtigungen** werden erst gefragt, wenn du „15 Min vor Liftschluss warnen“ tippst.
+5. Widget: Startbildschirm lange drücken → **Widgets** → **Aletsch Navi**.
+
+Braucht Android 8.0 oder neuer.
+
+## Was die App kann
+
+- **Navi**: Ziel wählen, optional ein Zwischenziel, Abfahrt- oder Ankunftszeit, Tempo (Gemütlich / Normal / Zügig) und Pisten (Alle / Ohne Schwarz / Nur Blau).
+  - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation) oder auf einer Piste fährst (dann geht's ab deren Ende weiter).
+  - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten.
+  - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Zu: Lift X“).
+- **Lifte / Pisten**: Was jetzt offen ist und bis wann. Umschalten auf alle.
+- **Mehr**: Schlittelwege und Winterwanderwege.
+- **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst.
+- **Widget**: Schlittelpiste offen/zu und wie viele Lifte und Pisten jetzt offen sind.
+- **Daten**: Der Statusbericht wird alle 30 Minuten im Hintergrund und beim Öffnen geladen (ca. 40 KB). Ohne Netz zeigt die App den letzten Stand.
+
+## Grenzen
+
+- Alle Zeiten sind Schätzungen. Pisten zählen nur von 9 bis 17 Uhr.
+- Die Talbahnen (Mörel, Betten, Fiesch) und der Zug haben im Bericht keine Betriebszeiten. Dort steht „Fahrplan prüfen“.
+- Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von swisstopo.
+- Keine offizielle App der Aletsch Arena.
+
+## Selbst bauen
+
+Das Projekt in Android Studio öffnen, oder auf der Kommandozeile (JDK 17+ und Android SDK nötig):
+
+```
+./gradlew assembleRelease          # APK: app/build/outputs/apk/release/app-release.apk
+./gradlew :app:testDebugUnitTest   # Tests; rendert die Bildschirme nach app/build/shots/
+```
+
+Die mitgelieferte APK ist mit einem Debug-Schlüssel signiert. Baust du selbst, ist dein Schlüssel ein anderer: Dann vorher die installierte App deinstallieren.
+
+Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statusbericht; ohne Internet zeigt er den gespeicherten Stand.
+
+## Daten und Quellen
+
+- **Statusbericht**: öffentlicher Winter-Statusbericht von [aletscharena.ch](https://www.aletscharena.ch), von der App direkt geladen. `app/src/test/resources/winter.html` enthält nur die Statuszeilen vom 18.12.2026 als Testdaten.
+- **Pisten und Lifte** (`app/src/main/assets/aletsch_osm.json`): Auszug aus [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-Mitwirkende, verfügbar unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- **Stationen**: Koordinaten aus der Suche von © [swisstopo](https://www.swisstopo.admin.ch).
+
+## Aufbau
+
+- `data/`: Statusbericht laden, lesen (`StatusParser`) und offline speichern
+- `nav/`: Netz der Stationen, Lifte und Pisten (`Network`), Routenplaner (`Planner`), GPS-Zuordnung (`Geo`)
+- `ui/`: Compose-Oberfläche und ViewModel
+- `work/`: Hintergrund-Update und Warnungen (WorkManager)
+- `widget/`: Startbildschirm-Widget (Glance)

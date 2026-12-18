@@ -1,0 +1,180 @@
+package de.aletschnavi.app.nav
+
+import de.aletschnavi.app.data.Lift
+import de.aletschnavi.app.data.Slope
+import de.aletschnavi.app.data.Walk
+
+/** Which slopes a route may use. */
+enum class Levels(val label: String, val allowed: Set<String?>?) {
+    ALL("Alle Pisten", null),
+    NO_BLACK("Ohne Schwarz", setOf("blau", "rot", null)),
+    BLUE("Nur Blau", setOf("blau")),
+}
+
+/** How the route is planned: [pace] stretches runs and walks (1.5 gemütlich, 0.75 zügig), [levels] limits the slopes. */
+data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL)
+
+/** What the planner knows: the state of lifts, slopes and walks. */
+data class Ski(val lifts: List<Lift>, val slopes: List<Slope>, val walks: List<Walk>) {
+    /** All open, for the question what stands in the way. */
+    fun allOpen() = Ski(lifts.map { it.copy(open = true) }, slopes.map { it.copy(open = true) }, walks.map { it.copy(open = true) })
+}
+
+/** You can take [edge] at minute [dep] (after waiting, if it opens later); it closes at [close]. */
+data class Go(val dep: Int, val close: Int?, val lift: Lift? = null, val slopes: List<List<Slope>> = emptyList())
+
+/** A step of a route: there at [ready], leaving at [dep], arriving at [arr]. */
+data class Step(val edge: Edge, val ready: Int, val dep: Int, val arr: Int, val close: Int?, val lift: Lift?, val slopes: List<List<Slope>>) {
+    val wait: Int get() = dep - ready
+}
+
+sealed interface Plan {
+    data class Route(val steps: List<Step>, val end: Int) : Plan {
+        /** The least time between leaving on a step and its closing (999 without closing). */
+        val spare: Int get() = steps.minOfOrNull { s -> s.close?.let { it - s.dep } ?: 999 } ?: 999
+    }
+    data class Shut(val why: String) : Plan
+}
+
+class Planner(private val ski: Ski, private val opts: Options = Options()) {
+
+    private fun allowed(p: Slope) = opts.levels.allowed?.contains(p.level) ?: true
+
+    /** Can you take [e] if you are at its start at minute [t], and when does it leave? Each waits for its hours to begin, if that is later today. */
+    fun take(e: Edge, t: Int): Go? {
+        fun win(open: Int, close: Int) = if (t < close) Go(maxOf(t, open), close) else null
+        return when (e.kind) {
+            Kind.TRAIN -> win(Network.TRAIN_HOURS.first, Network.TRAIN_HOURS.last)
+            Kind.WALK -> {
+                val start = norm(Network.WALKS[e.walk])
+                if (ski.walks.any { it.open && norm(it.name).startsWith(start) }) win(Network.WALK_HOURS.first, Network.WALK_HOURS.last) else null
+            }
+            Kind.LIFT -> ski.lifts.filter { it.open && it.id in e.groups[0] }.mapNotNull { l ->
+                val sp = l.span
+                if (sp == null) Go(t, null, l) else if (t < sp.last) Go(maxOf(t, sp.first), sp.last, l) else null
+            }.minByOrNull { it.dep }
+            Kind.RUN -> {
+                val open = e.groups.map { g -> ski.slopes.filter { it.open && it.id in g && allowed(it) } }
+                if (open.all { it.isNotEmpty() }) win(Network.RUN_HOURS.first, Network.RUN_HOURS.last)?.copy(slopes = open) else null
+            }
+        }
+    }
+
+    private fun duration(e: Edge) = if (e.kind == Kind.LIFT || e.kind == Kind.TRAIN) e.min else Math.round(e.min * opts.pace).toInt()
+
+    private class Leg(val steps: List<Step>, val end: Int, val node: String)
+
+    /** The earliest arrival from the start places at one of the goal places, leaving at minute [t0], over what is open when you get there. */
+    private fun route1(starts: List<String>, goals: List<String>, t0: Int): Leg? {
+        val best = HashMap<String, Int>()
+        starts.forEach { best[it] = t0 }
+        val prev = HashMap<String, Step>()
+        val queue = ArrayList(starts)
+        while (queue.isNotEmpty()) {
+            queue.sortBy { best.getValue(it) }
+            val node = queue.removeAt(0)
+            val t = best.getValue(node)
+            if (node in goals) {
+                val steps = ArrayList<Step>()
+                var n = node
+                while (true) { val s = prev[n] ?: break; steps.add(0, s); n = s.edge.a }
+                return Leg(steps, t, node)
+            }
+            for (e in Network.OUT[node].orEmpty()) {
+                val go = take(e, t) ?: continue
+                val arr = go.dep + duration(e)
+                val old = best[e.b]
+                if (old == null || arr < old) {
+                    best[e.b] = arr
+                    prev[e.b] = Step(e, t, go.dep, arr, go.close, go.lift, go.slopes)
+                    queue.add(e.b)
+                }
+            }
+        }
+        return null
+    }
+
+    /** Leg by leg, through the stops on the way. */
+    fun legs(stops: List<List<String>>, t0: Int): Plan.Route? {
+        val steps = ArrayList<Step>()
+        var from = stops.first()
+        var t = t0
+        for (i in 1 until stops.size) {
+            val r = route1(from, stops[i], t) ?: return null
+            steps.addAll(r.steps)
+            t = r.end
+            from = listOf(r.node)
+        }
+        return Plan.Route(steps, t)
+    }
+
+    /** The route through [stops] (each a list of place keys, the first the start), leaving at minute [at]. */
+    fun plan(stops: List<List<String>>, at: Int): Plan = legs(stops, at) ?: Plan.Shut(whyShut(stops, at))
+
+    private fun shutName(e: Edge): String = when (e.kind) {
+        Kind.LIFT -> "Lift " + e.groups[0].joinToString("/") + " (" + Network.name(e.a) + " → " + Network.name(e.b) + ")"
+        Kind.WALK -> "Weg " + Network.WALKS[e.walk]
+        Kind.TRAIN -> "Zug"
+        Kind.RUN -> {
+            val g = e.groups.firstOrNull { g -> ski.slopes.none { it.open && it.id in g && allowed(it) } } ?: e.groups[0]
+            (if (g.size > 1) "Pisten " else "Piste ") + g.take(3).joinToString(", ") + if (g.size > 3) " …" else ""
+        }
+    }
+
+    /** The route with the fewest closed parts (then the earliest), as if those were open: its closed parts. Null without any way. */
+    private fun blockers(starts: List<String>, goals: List<String>, t0: Int, all: Planner): List<Edge>? {
+        val best = HashMap<String, Pair<Int, Int>>()
+        starts.forEach { best[it] = 0 to t0 }
+        val prev = HashMap<String, Pair<Edge, Boolean>>()
+        val queue = ArrayList(starts)
+        val order = compareBy<Pair<Int, Int>>({ it.first }, { it.second })
+        while (queue.isNotEmpty()) {
+            queue.sortWith { x, y -> order.compare(best.getValue(x), best.getValue(y)) }
+            val node = queue.removeAt(0)
+            val (c, t) = best.getValue(node)
+            if (node in goals) {
+                val out = ArrayList<Edge>()
+                var n = node
+                while (true) { val (e, shut) = prev[n] ?: break; if (shut) out.add(0, e); n = e.a }
+                return out
+            }
+            for (e in Network.OUT[node].orEmpty()) {
+                var go = take(e, t)
+                var shut = false
+                if (go == null) { go = all.take(e, t); shut = true }
+                if (go == null) continue
+                val v = (c + if (shut) 1 else 0) to (go.dep + duration(e))
+                val old = best[e.b]
+                if (old == null || order.compare(v, old) < 0) { best[e.b] = v; prev[e.b] = e to shut; queue.add(e.b) }
+            }
+        }
+        return null
+    }
+
+    /** Why a route is shut: the levels chosen, the closed parts in the way (at most 2), or the end of the operating hours. */
+    fun whyShut(stops: List<List<String>>, t0: Int): String {
+        if (opts.levels != Levels.ALL && Planner(ski, opts.copy(levels = Levels.ALL)).legs(stops, t0) != null)
+            return "Nur über Pisten, die du ausgeschlossen hast (${opts.levels.label})"
+        val all = Planner(ski.allOpen(), opts)
+        val shut = ArrayList<String>()
+        for (i in 1 until stops.size) {
+            val b = blockers(stops[i - 1], stops[i], t0, all) ?: return "Heute keine Verbindung mehr · morgen früh neu prüfen"
+            for (e in b) {
+                val n = shutName(e)
+                val dup = shut.any { it == n || (e.kind == Kind.LIFT && it.startsWith("Lift " + e.groups[0].joinToString("/") + " (")) }
+                if (!dup) shut.add(n)
+            }
+        }
+        return if (shut.isEmpty()) "Ein Lift schliesst unterwegs zu früh"
+        else "Zu: " + shut.take(2).joinToString(", ") + if (shut.size > 2) " und ${shut.size - 2} weitere" else ""
+    }
+
+    companion object {
+        /** Words to compare: small letters, umlauts as plain letters, no brackets or signs. */
+        fun fold(t: String): String = t.lowercase()
+            .replace(Regex("[äàâá]"), "a").replace(Regex("[öôó]"), "o").replace(Regex("[üûú]"), "u").replace(Regex("[éèêë]"), "e")
+            .replace("ß", "ss").replace("ae", "a").replace("oe", "o").replace("ue", "u")
+
+        fun norm(t: String): String = fold(t).replace(Regex("\\(.*?\\)"), " ").replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
+    }
+}

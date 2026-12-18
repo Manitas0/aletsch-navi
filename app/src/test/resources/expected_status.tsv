@@ -1,0 +1,165 @@
+R	closed	11	18.12.21:28
+L	A1	Mörel – Ried-Mörel	true	-
+L	A2	Ried-Mörel – Riederalp West	true	-
+L	A3	Mörel – Greich – Riederalp Mitte	true	-
+L	B	Riederfurka Riederalp	false	9:00–16:30
+L	C	Hohfluh Riederalp (View Point)	true	9:00–16:30
+L	D1	Trainerlift Alpenrose I Riederalp	true	9:00–16:30
+L	D2	Trainerlift Alpenrose II Riederalp	false	9:00–16:30
+L	E	Riederalp – Moosfluh Riederalp (View Point)	true	9:00–16:30
+L	F	Golmenegg Riederalp	false	9:00–16:30
+L	G	Schweibe Riederalp	false	9:00–16:30
+L	H1	Bettmeralp Talstation – Betten Dorf	false	-
+L	H2	Betten Dorf – Bettmeralp	true	-
+L	H3	Bettmeralp Talstation – Bettmeralp	true	-
+L	I1	Blausee Bettmeralp	true	9:00–16:30
+L	J1	Läger I Bettmeralp	false	9:00–16:30
+L	J2	Läger II Bettmeralp	false	9:00–16:30
+L	L2	Alpmatten II Bettmeralp	false	9:00–16:30
+L	L1	Alpmatten I Bettmeralp	true	9:00–16:30
+L	K	Tanzboden Bettmeralp	true	9:00–16:30
+L	M	Bettmeralp – Bettmerhorn (View Point)	true	9:00–16:00
+L	N	Schönbiel Bettmeralp	true	9:00–16:30
+L	O	Wurzenbord Bettmeralp	false	9:00–16:30
+L	P	Trainerlift Bettmeralp	true	9:00–16:30
+L	Q	Schräglift Alpmatten Bettmeralp	true	6:00–22:00
+L	Q1	Bättmerhitta	true	10:00–16:30
+L	R1	Fiesch – Fiescheralp	true	-
+L	S1	Laxeralp I	false	9:30–16:30
+L	S2	Laxeralp II	false	9:30–16:30
+L	T1	Trainerlift I Fiescheralp	true	9:00–16:30
+L	T2	Trainerlift II Fiescheralp	false	9:00–16:30
+L	U	Flesch Fiescheralp	true	9:00–16:30
+L	W	Heimatt Fiescheralp	true	9:15–16:30
+L	X	Fiescheralp – Eggishorn (View Point)	false	9:30–15:50
+L	Y	Blätz (Fieschertal)	false	10:00–16:00
+L	Z	Talegga Fiescheralp	false	9:00–16:00
+S		Gletschi-Tour	-	rot	false
+S	83b	Die Abfahrt	-	Skiroute	false
+S	83c	Die Abfahrt	-	Skiroute	false
+S	83a	Die Abfahrt	-	Skiroute	false
+S		Gletscher-Panorama-Tour	-	rot	false
+S	1a	Riederhoru	0.7	Skiroute	false
+S	1b	Riederhoru	0.52	Skiroute	false
+S	2	Reitu	0.8	rot	false
+S	3a	Riederfurka	1.6	blau	false
+S	3b	Riederfurka	0.5	blau	false
+S	4a	Chiematte	0.3	rot	false
+S	4b	Chiematte	0.15	rot	false
+S	4c	Chiematte	-	rot	false
+S	6a	Hohfluh	1.6	blau	false
+S	6b	Hohfluh	0.9	blau	false
+S	7	Peterchumma	0.9	rot	false
+S	8a	Alpmuseum	1.2	rot	false
+S	8b	Alpmuseum	0.39	rot	false
+S	9	Schwärischbodu	-	rot	false
+S	10	Nagulschbalmu	1	rot	false
+S	11	Panorama	2.1	blau	false
+S	11a	Panorama	-	blau	false
+S	12	Blausee – Chüestall	0.31	blau	false
+S	12a	Blausee	3.5	blau	false
+S	12b	Blausee	1.34	blau	false
+S	12c	Blausee	0.4	blau	false
+S	12d	Verbindung Trainerlift Alpenrose	0.47	blau	false
+S	12e	Verbindung Golmenegg	0.17	blau	false
+S		Verbindung Moosfluh	0.34	blau	false
+S	13	Moosfluh	1.7	rot	false
+S	14	Chlännerbodu	0.5	rot	false
+S	15	Blauseehang	0.7	rot	false
+S	16	Salzgäb	0.7	Skiroute	false
+S	17	Scheene Bodu	0.7	blau	false
+S	18	Giltsteina	0.9	blau	false
+S	18a	Giltsteina von SB Blausee Mittelstation	0.17	blau	false
+S	20	Schweibe	0.8	rot	false
+S	21	Biel	0.5	rot	false
+S	21	Biel-Aletsch 2	1.25	rot	false
+S	21	Biel-Aletsch 2	0.09	rot	false
+S	22	Aletsch-Blauseehang	1.21	rot	false
+S	22	Aletsch-Blauseehang	0.8	rot	false
+S	24	Trainerlifte Alpenrose	0.2	blau	false
+S	24a	Trainerlifte Alpenrose	-	blau	false
+S	41	Scheene Bodu – Blausee Talstation	-	blau	true
+S	41a	Zenischbrunnu – Scheene Bodu	0.33	blau	true
+S	41b	Scheene Bodu – Blausee Talstation	0.9	blau	true
+S	41c	Scheene Bodu via SL Golmenegg	0.21	blau	false
+S	41d	Scheene Bodu via SL Schweibe	0.08	blau	false
+S	42	Läger	0.4	blau	true
+S	42a	Verbindung Trainerlift	0.48	blau	true
+S	42b	Läger 2	0.3	blau	false
+S	42c	Aluette-Traverse	0.16	blau	true
+S	43	Bettmersee	1.2	blau	true
+S	43a	Bettmersee	-	blau	true
+S	43b	Bettmersee	-	blau	true
+S	43c	Bettmersee	-	blau	true
+S	44	Ins Mittel	0.3	rot	false
+S	45a	Kanzel Rot	1.8	rot	false
+S	45b	Kanzel Blau	0.19	blau	true
+S	46	Lischa	0.7	blau	true
+S	46a	Lischa	0.35	blau	false
+S		Verbindung Salzgäb	0.25	blau	true
+S	47	Salzgäb-Schönbiel	2.1	blau	true
+S	47a	Bättmerhitta	-	blau	true
+S	47b	Verbindung Kanzel	0.25	blau	true
+S	48	NEU Salzgäb-Laxeralp	1.18	blau	false
+S	48a	NEU Salzgäb-Laxeralp	-	blau	false
+S	49	Bletter	1.2	blau	false
+S	50	Fährich	1.25	rot	false
+S	50	Fährich	0.9	blau	false
+S	51	Aletschhang	0.3	blau	true
+S	52	Bettmerhorn	1.6	rot	true
+S	52a	Bettmerhorn	-	rot	true
+S	53	Aletsch 1	2.6	rot	false
+S	54	Aletsch 2	2.3	rot	false
+S	55	Hohbalm-Panorama	1	rot	true
+S	55	Hohbalm	1.8	rot	true
+S	55a	Hohbalm	-	rot	true
+S	55b	Hohbalm	-	rot	true
+S	56	Derby	0.9	rot	false
+S	57	Skitunnel Abfahrtsrouten	0.65	Skiroute	false
+S	57	Skitunnel Abfahrtsrouten	0.85	rot	false
+S	57b	Verbindung Panorama	0.21	rot	false
+S	57b	Verbindung Tunnelpiste	-	rot	false
+S	58	Fiescheralptraverse	0.73	rot	true
+S	59	Bärgeralpa	0.8	rot	true
+S	60	Schlüchpiste	0.55	rot	false
+S	60a	Schlüchpiste	-	rot	false
+S	61	Demohang	0.5	schwarz	false
+S	70	Eggishorn	4	schwarz	false
+S	70a	Flesch	0.27	schwarz	false
+S		Speedstrecke Fiescheralp	0.27	-	false
+S	71	Panorama-Bärgeralpa	-	blau	false
+S	71b	Verbindung Panorama	1.22	blau	false
+S	72	Wilerriebi	2.3	schwarz	false
+S	73	Konkordia	2.3	rot	false
+S	74	Jungfrau	2.4	blau	false
+S	74a	Verbindung Heimatt-Jungfrau	0.36	rot	false
+S	74b	Silberschuss	0.42	rot	false
+S	75	Wartbiel	2.2	blau	false
+S	76	Laxeralp	1.5	rot	false
+S	76a	Verbindung Laxeralp-Trainerlift	0.66	rot	false
+S	77	Galvera	1.3	blau	false
+S	78	Heimatt	3.1	rot	false
+S	79	Abfahrt Lax ab Galvera Tal	9.9	Skiroute	false
+S	80	Abfahrt Fiesch ab Heimatt Tal	-	Skiroute	false
+S	81	Blätz-Fieschertal	0.6	blau	false
+S	82	Heimatt-Heidis Hütte	3.2	rot	false
+S	83	Die Abfahrt	1.97	Skiroute	false
+S	84	Brunnegga	0.22	blau	false
+S	84a	Verbindung Brunnegga	0.32	rot	false
+S	85	Stafel	2.11	blau	false
+S	86	Brunnegga Grat	0.53	rot	false
+S	90	Verbindung Konkordia	0.87	blau	false
+S	91	Trainer	0.4	blau	false
+S	92	Verbindung Laxeralp 1	0.62	blau	false
+S	93	Verbindung Laxeralp 2	0.2	blau	false
+W	Moosfluh – Hohfluh	false
+W	Hohfluh – Riederfurka	false
+W	Riederalp – Bettmeralp (Aletschpromenade)	true
+W	Scheene Bodu – Riederalp (Golmenegg)	true
+W	Scheene Bodu – Bettmeralp (Bettmersee)	true
+W	Bettmeralp – Bättmerhitta (Herrenweg)	true
+W	Fiescheralp – Bättmerhitta (Herrenweg)	true
+D	1c	Scheene-Bodu – Bettmeralp (Bettmersee)	1.2	-	false
+D		Fiescheralp – Laxerwald – Lax	11	-	false
+D	1a	Moosfluh Riederalp – Scheene-Bodu	1.3	-	false
+D	1b	Scheene-Bodu – Riederalp (Golmenegg)	1.8	-	false

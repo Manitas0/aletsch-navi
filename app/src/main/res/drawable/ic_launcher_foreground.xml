@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A mountain with a run down its side and a location dot: the app's own mark, inside the 66dp safe zone of 108dp. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="@color/icon_fg"
+        android:pathData="M24,76 L46,40 L56,54 L64,44 L84,76 Z" />
+    <path
+        android:fillColor="@color/icon_bg"
+        android:pathData="M46,40 L50,46.5 L46,50 L42,46.5 Z" />
+    <path
+        android:strokeColor="@color/icon_accent"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:fillColor="#00000000"
+        android:pathData="M47,52 C44,58 54,61 50,67 C47,71 55,73 58,76" />
+    <path
+        android:fillColor="@color/icon_accent"
+        android:pathData="M70,30 C64.5,30 60,34.5 60,40 C60,47.5 70,56 70,56 C70,56 80,47.5 80,40 C80,34.5 75.5,30 70,30 Z M70,44 C67.8,44 66,42.2 66,40 C66,37.8 67.8,36 70,36 C72.2,36 74,37.8 74,40 C74,42.2 72.2,44 70,44 Z" />
+</vector>
