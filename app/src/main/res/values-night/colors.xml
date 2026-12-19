@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- At night the window starts dark, so the app does not flash white before its first frame. -->
+    <color name="ground">#FF10161D</color>
+</resources>

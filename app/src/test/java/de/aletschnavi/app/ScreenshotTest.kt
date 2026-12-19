@@ -16,6 +16,7 @@ import de.aletschnavi.app.work.AlertPlan
 import de.aletschnavi.app.nav.Levels
 import de.aletschnavi.app.ui.AletschTheme
 import de.aletschnavi.app.ui.App
+import de.aletschnavi.app.ui.PlacePickerContent
 import de.aletschnavi.app.ui.TimeDialog
 import de.aletschnavi.app.ui.AppViewModel
 import de.aletschnavi.app.ui.Query
@@ -57,10 +58,10 @@ class ScreenshotTest {
     private fun ui(q: Query, now: Int, gps: Boolean = false, here: LatLon? = null, motion: Motion? = null, alerts: AlertPlan? = null, s: Snapshot = snap) =
         buildUi(s, now, q, osm, gps = gps, here = here, accuracy = here?.let { 6f }, motion = motion, alerts = alerts)
 
-    private fun shot(name: String, ui: Ui, tab: Int = 0, dark: Boolean = false, tall: Boolean = false) {
+    private fun shot(name: String, ui: Ui, tab: Int = 0, section: Int = 0, dark: Boolean = false, tall: Boolean = false) {
         if (tall) RuntimeEnvironment.setQualifiers("w411dp-h1500dp")
         if (dark) RuntimeEnvironment.setQualifiers("+night")
-        rule.setContent { AletschTheme { App(ui, NoActions, tab) } }
+        rule.setContent { AletschTheme { App(ui, NoActions, tab, section) } }
         rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
 
@@ -105,16 +106,22 @@ class ScreenshotTest {
     /** Late at night the first cable car leaves at 6:00: the verdict says so instead of "Schaffst du". */
     @Test fun naviEarlyMorning() = shot("16_navi_early_morning", ui(Query(goal = "FA", start = "BA"), now = 45))
 
-    @Test fun lifts() = shot("07_lifts", ui(Query(), now = 630), tab = 1)
+    @Test fun lifts() = shot("07_lifts", ui(Query(), now = 630), tab = 1, section = 0, tall = true)
 
-    @Test fun slopes() = shot("08_slopes", ui(Query(), now = 630), tab = 2)
+    @Test fun slopes() = shot("08_slopes", ui(Query(), now = 630), tab = 1, section = 1)
 
-    @Test fun more() = shot("09_more", ui(Query(), now = 630), tab = 3, tall = true)
+    @Test fun more() = shot("09_more", ui(Query(), now = 630), tab = 1, section = 2, tall = true, dark = true)
 
     @Test fun naviGpsWalk() = shot("10_navi_gps_walk", ui(Query(goal = "BH"), now = 630, gps = true, here = LatLon(46.37990, 8.03329)), tall = true)
 
     // A dialog on its own, with the clock standing still. (The place picker has a text field: under Robolectric a dialog's
     // text field never lets the test rest, so it has no picture here.)
+    /** The place picker as it fills the screen (drawn here without its dialog window). */
+    @Test fun placePicker() {
+        rule.setContent { AletschTheme { PlacePickerContent("Wohin?", allowGps = false, onPick = {}, onDismiss = {}) } }
+        rule.onRoot().captureRoboImage("build/shots/10b_place_picker.png")
+    }
+
     @Test fun timePicker() = dialog("10d_time_picker") { TimeDialog("Ankunft spätestens", null, 630, "Keine", {}, {}) }
 
     private fun dialog(name: String, content: @Composable () -> Unit) {

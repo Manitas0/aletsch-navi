@@ -16,12 +16,11 @@ Braucht Android 8.0 oder neuer.
 
 ## Was die App kann
 
-- **Navi**: Ziel wählen, optional ein Zwischenziel, Abfahrt- oder Ankunftszeit, Tempo (Gemütlich / Normal / Zügig) und Pisten (Alle / Ohne Schwarz / Nur Blau).
+- **Navi**: Ziel wählen, optional ein Zwischenziel, Abfahrt- oder Ankunftszeit, Tempo (Gemütlich / Normal / Zügig) und Pisten (Alle / Ohne Schwarz / Nur Blau). Die Route erscheint wie ein Linienplan: Pisten in ihrer Farbe, Bahnen gestrichelt, der Zug doppelt, Wege zu Fuss gepunktet.
   - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation), auf einer Piste fährst oder in einem Lift sitzt. Auf Piste oder Lift geht die Route ab deren Ende weiter.
   - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten.
   - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Zu: Lift X“).
-- **Lifte / Pisten**: Was jetzt offen ist und bis wann. Umschalten auf alle.
-- **Mehr**: Schlittelwege und Winterwanderwege.
+- **Status**: Die Schlittelpiste, und was jetzt offen ist: Lifte, Pisten, Schlittel- und Winterwanderwege, nach Riederalp, Bettmeralp und Fiesch-Eggishorn.
 - **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst – als Alarm, also pünktlich, auch wenn das Handy in der Tasche schläft. Nach einem Neustart des Handys werden sie wieder gestellt.
 - **Widget**: Schlittelpiste offen/zu und wie viele Lifte und Pisten jetzt offen sind.
 - **Daten**: Der Statusbericht wird beim Öffnen und bei offener App alle 15 Minuten geladen (ca. 40 KB). Mit Widget zusätzlich alle 30 Minuten im Hintergrund, von 6 bis 22 Uhr. Ohne Netz zeigt die App den letzten Stand und sagt, von wann er ist.
@@ -52,6 +51,8 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 - **Statusbericht**: öffentlicher Winter-Statusbericht von [aletscharena.ch](https://www.aletscharena.ch), von der App direkt geladen. `app/src/test/resources/winter.html` enthält nur die Statuszeilen vom 18.12.2026 als Testdaten.
 - **Pisten und Lifte** (`app/src/main/assets/aletsch_osm.json`): Auszug aus [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-Mitwirkende, verfügbar unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - **Stationen**: Koordinaten aus der Suche von © [swisstopo](https://www.swisstopo.admin.ch).
+- **Schrift**: [Barlow](https://github.com/jpt/barlow), © The Barlow Project Authors, SIL Open Font License 1.1 (`app/src/main/assets/licenses/barlow-ofl.txt`).
+- **Icons**: einige Pfade aus Material Icons (androidx.compose.material:material-icons-extended), © The Android Open Source Project, Apache License 2.0; die Kabinenbahn ist für diese App gezeichnet.
 
 ## Aufbau
 

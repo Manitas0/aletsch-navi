@@ -57,7 +57,7 @@ class AppStartTest {
             shadowOf(lm).simulateLocation(Location(LocationManager.GPS_PROVIDER).apply {
                 latitude = 46.40454; longitude = 8.07635; accuracy = 6f; time = System.currentTimeMillis()
             })
-            rule.waitUntil(10_000) { rule.onAllNodesWithText("auf Piste 56", substring = true).fetchSemanticsNodes().isNotEmpty() }
+            rule.waitUntil(10_000) { rule.onAllNodesWithText("Piste 56", substring = true).fetchSemanticsNodes().isNotEmpty() }
             rule.waitUntil(10_000) { rule.onAllNodesWithText("Fiescheralp", substring = true).fetchSemanticsNodes().isNotEmpty() }
             rule.onRoot().captureRoboImage("build/shots/11_app_start.png")
         }

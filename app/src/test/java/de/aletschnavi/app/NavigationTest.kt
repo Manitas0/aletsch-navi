@@ -80,7 +80,7 @@ class NavigationTest {
     @Test fun onALiftTheRouteGoesOnFromItsTop() {
         val ui = buildUi(snap, 630, Query(goal = "BA"), osm, gps = true, here = midM, accuracy = 5f, motion = Motion(4.5, 26.0))
         assertEquals("BH", ui.startKey)
-        assertTrue(ui.startNote!!, ui.startNote!!.startsWith("GPS: im Lift M → Bettmerhorn"))
+        assertTrue(ui.startNote!!, ui.startNote!!.startsWith("Im Lift M Richtung Bettmerhorn"))
         val route = ui.plan as Plan.Route
         assertEquals("BH", route.steps.first().edge.a)
     }

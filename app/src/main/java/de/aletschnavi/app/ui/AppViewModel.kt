@@ -77,6 +77,8 @@ data class Ui(
     val accuracy: Float? = null,
     val where: Where? = null,
     val query: Query = Query(),
+    /** The start comes from the GPS (a place, a piste or a lift nearby). */
+    val startFromGps: Boolean = false,
     /** The departure chosen, while it lies ahead; null for now. */
     val departAt: Int? = null,
     val startKey: String? = null,
@@ -266,23 +268,23 @@ fun buildUi(
     var note: String? = null
     if (q.start != null) {
         startKey = q.start
-        note = "Start: " + Network.name(q.start)
+        note = Network.name(q.start)
     } else when (where) {
         is Where.AtPlace -> {
             startKey = where.place.key
             startAt = leave + walk(where.meters.toDouble())
-            note = if (where.meters <= 150) "GPS: bei ${where.place.name}" else "GPS: ${Geo.meters(where.meters.toDouble())} von ${where.place.name}"
+            note = if (where.meters <= 150) "Bei ${where.place.name}" else "${Geo.meters(where.meters.toDouble())} von ${where.place.name}"
         }
         is Where.OnPiste -> {
             val left = (where.minutesLeft * q.pace.factor).roundToInt().coerceAtLeast(1)
             startKey = where.edge.b
             startAt = leave + left
-            note = "GPS: auf Piste ${where.ref} → ${Network.name(where.edge.b)}, noch ca. $left Min"
+            note = "Auf Piste ${where.ref} Richtung ${Network.name(where.edge.b)}, noch ca. $left Min"
         }
         is Where.OnLift -> {
             startKey = where.edge.b
             startAt = leave + where.minutesLeft
-            note = "GPS: im Lift ${where.code} → ${Network.name(where.edge.b)}, noch ca. ${where.minutesLeft} Min"
+            note = "Im Lift ${where.code} Richtung ${Network.name(where.edge.b)}, noch ca. ${where.minutesLeft} Min"
         }
         is Where.Far -> note = "Du bist ${String.format(java.util.Locale.GERMANY, "%.0f", where.km)} km vom Skigebiet entfernt – wähle den Start selbst"
         null -> note = when {
@@ -324,6 +326,7 @@ fun buildUi(
     return Ui(
         snapshot = snap, loading = loading, error = error, now = now, gpsAllowed = gps, roughOnly = gps && !precise,
         locationOn = locationOn, location = here, accuracy = accuracy, where = where, query = q, departAt = departAt,
+        startFromGps = q.start == null && where != null && where !is Where.Far,
         startKey = startKey, startAt = startAt, startNote = note, plan = plan, approach = approach,
         alerts = alerts?.takeIf { a -> a.times.any { it > now } },
     )
