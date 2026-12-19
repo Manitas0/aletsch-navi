@@ -375,17 +375,17 @@ private fun AddVia(hasFood: Boolean, onPick: (String) -> Unit) {
 
 // ---------- the result ----------
 
-private enum class Tone { GOOD, WARN, BAD }
+internal enum class Tone { GOOD, WARN, BAD }
 
 /** The answer at a glance: when you arrive ([time]), and whether that works ([pill]). */
-private data class Verdict(val time: Int?, val pill: String, val tone: Tone, val meta: String?, val addMeans: Set<Means>? = null)
+internal data class Verdict(val time: Int?, val pill: String, val tone: Tone, val meta: String?, val addMeans: Set<Means>? = null)
 
 /** "mit dem Zug", "zu Fuss", "über Pisten", joined: "mit dem Zug und zu Fuss". */
 private fun meansWay(add: Set<Means>): String = add.sortedBy { it.ordinal }.joinToString(" und ") {
     when (it) { Means.SKI -> "über Pisten"; Means.TRAIN -> "mit dem Zug"; Means.WALK -> "zu Fuss" }
 }
 
-private fun verdictOf(ui: Ui): Verdict? {
+internal fun verdictOf(ui: Ui): Verdict? {
     val q = ui.query
     return when (val p = ui.plan ?: return null) {
         // Out of reach only with what you chose to use: say what else would get you there, and when.

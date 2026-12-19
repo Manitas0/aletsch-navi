@@ -20,7 +20,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             AletschTheme {
                 val ui by vm.ui.collectAsStateWithLifecycle()
-                App(ui, vm)
+                val map by vm.mapAssets.collectAsStateWithLifecycle()
+                App(ui, vm, map = map)
             }
         }
     }

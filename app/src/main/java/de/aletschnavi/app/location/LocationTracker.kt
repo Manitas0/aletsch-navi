@@ -48,7 +48,7 @@ object LocationTracker {
         providers.mapNotNull { runCatching { lm.getLastKnownLocation(it) }.getOrNull() }
             .filter { System.currentTimeMillis() - it.time < 10 * 60_000 }
             .minByOrNull { it.accuracy }?.let { trySend(it) }
-        providers.forEach { runCatching { lm.requestLocationUpdates(it, 4_000L, 5f, listener, Looper.getMainLooper()) } }
+        providers.forEach { runCatching { lm.requestLocationUpdates(it, 2_000L, 2f, listener, Looper.getMainLooper()) } }
         awaitClose { lm.removeUpdates(listener) }
     }
 }

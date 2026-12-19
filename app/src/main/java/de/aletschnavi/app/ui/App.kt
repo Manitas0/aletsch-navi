@@ -47,11 +47,13 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-/** The frame: the title with the time of the report, two tabs (the route and what is open), and the permissions. */
+/** The frame: the title with the time of the report, three tabs (the route, the map, what is open), and the permissions. */
 @Composable
-fun App(ui: Ui, act: UiActions, startTab: Int = 0, statusSection: Int = 0) {
+fun App(ui: Ui, act: UiActions, startTab: Int = 0, statusSection: Int = 0, map: MapAssets? = null) {
     val context = LocalContext.current
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
+    // The map keeps where it looks while you are in the other tabs.
+    val mapState = rememberSaveable(saver = MapState.Saver) { MapState() }
     // Denied for good (asked twice, or "don't ask again"): Android shows no dialog any more, so the app's settings open.
     // Choosing the approximate location at first is no such denial; asking for the precise one after it is.
     var upgrade by remember { mutableStateOf(false) }
@@ -84,11 +86,12 @@ fun App(ui: Ui, act: UiActions, startTab: Int = 0, statusSection: Int = 0) {
         topBar = { TopBar(ui, act) },
         bottomBar = { BottomBar(tab) { tab = it } },
     ) { pad ->
-        // On a tablet or a phone on its side the content keeps a readable width.
+        // On a tablet or a phone on its side the content keeps a readable width; the map takes it all.
         Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            Box(Modifier.widthIn(max = 640.dp)) {
+            if (tab == 1) MapScreen(ui, map, act, askGps = gps, showNavi = { tab = 0 }, state = mapState)
+            else Box(Modifier.widthIn(max = 640.dp)) {
                 when (tab) {
-                    0 -> NaviScreen(ui, act, askGps = gps, askAlerts = alerts, showStatus = { tab = 1 })
+                    0 -> NaviScreen(ui, act, askGps = gps, askAlerts = alerts, showStatus = { tab = 2 })
                     else -> StatusScreen(ui, statusSection, onGoTo = { key -> act.update { it.copy(goal = key) }; tab = 0 })
                 }
             }
@@ -124,7 +127,8 @@ private fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
             selectedTextColor = MaterialTheme.colorScheme.onSurface,
         )
         NavigationBarItem(selected = tab == 0, onClick = { onTab(0) }, icon = { Icon(AppIcons.Route, null) }, label = { Text("Navi") }, colors = colors)
-        NavigationBarItem(selected = tab == 1, onClick = { onTab(1) }, icon = { Icon(AppIcons.Mountains, null) }, label = { Text("Status") }, colors = colors)
+        NavigationBarItem(selected = tab == 1, onClick = { onTab(1) }, icon = { Icon(AppIcons.Map, null) }, label = { Text("Karte") }, colors = colors)
+        NavigationBarItem(selected = tab == 2, onClick = { onTab(2) }, icon = { Icon(AppIcons.Mountains, null) }, label = { Text("Status") }, colors = colors)
     }
 }
 

@@ -11,6 +11,7 @@ import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.FoodData
 import de.aletschnavi.app.data.OpeningHours
 import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.map.BaseMap
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
@@ -116,6 +117,8 @@ data class Ui(
     val goalOpen: OpeningHours.State? = null,
     /** Today, for the opening hours. */
     val day: LocalDate = LocalDate.now(AppViewModel.ZURICH),
+    /** How the phone moves, for the arrow on the map. */
+    val motion: Motion? = null,
     /** The goal is out of reach with the means chosen, but not with these as well: then you arrive at [altArrival]. */
     val needs: Set<Means>? = null,
     val altArrival: Int? = null,
@@ -135,6 +138,11 @@ class AppViewModel(app: Application) : AndroidViewModel(app), UiActions {
     private val repo = StatusRepository(app)
     private val osm by lazy { OsmData.load(app) }
     private val foods by lazy { FoodData.load(app, Network::name) }
+
+    /** The ground of the map and the lines of runs and lifts, read once in the background. */
+    val mapAssets: StateFlow<MapAssets?> = flow { emit(MapAssets(BaseMap.load(app), osm)) }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, null)
     private val prefs = app.getSharedPreferences("query", Context.MODE_PRIVATE)
 
     private val snapshot = MutableStateFlow<Snapshot?>(null)
@@ -404,7 +412,7 @@ fun buildUi(
     // Out of reach with what you chose to use: whether the train or the walks would get you there, and when.
     var needs: Set<Means>? = null
     var altArrival: Int? = null
-    if (plan is Plan.Shut && pause == null && planner != null && ski != null && startKey != null && goalSpot != null) {
+    if (plan is Plan.Shut && pause == null && planner != null && startKey != null && goalSpot != null) {
         val stops = stopsFrom(startKey!!)
         planner.needs(stops, startAt, listOf(stay))?.let { add ->
             needs = add
@@ -419,6 +427,6 @@ fun buildUi(
         startKey = startKey, startAt = startAt, startNote = note, plan = plan, approach = approach,
         alerts = alerts?.takeIf { a -> a.times.any { it > now } },
         foods = foods, startSpot = startSpot, viaSpot = viaSpot, goalSpot = goalSpot, arrival = arrival, pause = pause,
-        goalOpen = goalSpot?.food?.let { f -> arrival?.let { openAt(f, day, it) } }, day = day, needs = needs, altArrival = altArrival,
+        goalOpen = goalSpot?.food?.let { f -> arrival?.let { openAt(f, day, it) } }, day = day, needs = needs, altArrival = altArrival, motion = motion,
     )
 }

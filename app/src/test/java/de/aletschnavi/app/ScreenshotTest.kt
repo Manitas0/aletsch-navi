@@ -37,6 +37,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.padding
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import de.aletschnavi.app.map.BaseMap
+import de.aletschnavi.app.map.Live
+import de.aletschnavi.app.map.Pick
+import de.aletschnavi.app.map.Proj
+import de.aletschnavi.app.ui.MapAssets
+import de.aletschnavi.app.ui.MapScreen
+import de.aletschnavi.app.ui.MapState
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -82,8 +89,53 @@ class ScreenshotTest {
     private fun shot(name: String, ui: Ui, tab: Int = 0, section: Int = 0, dark: Boolean = false, tall: Boolean = false) {
         if (tall) RuntimeEnvironment.setQualifiers("w411dp-h1500dp")
         if (dark) RuntimeEnvironment.setQualifiers("+night")
-        rule.setContent { AletschTheme { App(ui, NoActions, tab, section) } }
+        rule.setContent { AletschTheme { App(ui, NoActions, tab, section, map = mapAssets) } }
         rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    private val mapAssets by lazy {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        MapAssets(BaseMap.load(ctx), OsmData.load(ctx))
+    }
+
+    /** The map alone, looking at [lat], [lon] with [dpPerM] dp a metre, maybe with a card of what was tapped. */
+    private fun mapShot(name: String, ui: Ui, lat: Double, lon: Double, dpPerM: Float, pick: Pick? = null, dark: Boolean = false) {
+        if (dark) RuntimeEnvironment.setQualifiers("+night")
+        val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
+        rule.setContent {
+            AletschTheme {
+                Surface(color = MaterialTheme.colorScheme.background) {
+                    MapScreen(ui, mapAssets, NoActions, askGps = {}, showNavi = {}, state = MapState(Proj.x(lon), Proj.y(lat), dpPerM * density), startPick = pick)
+                }
+            }
+        }
+        rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    /** The whole ski area, live: open runs and lifts, closed ones pale; you on piste 56 on the way to the Fiescheralp. */
+    @Test fun mapOverview() = shot(
+        "23_map", ui(Query(goal = "FA"), now = 630, gps = true, here = onPiste56, motion = Motion(9.0, 60.0)), tab = 1,
+    )
+
+    /** Close up at Bettmeralp: the route to the Bettmerhorn, the stations, restaurants and you. */
+    @Test fun mapCloseUp() = mapShot(
+        "24_map_close_up",
+        ui(Query(goal = "BH"), now = 630, gps = true, here = LatLon(46.38935, 8.05985), means = DEFAULT_MEANS),
+        lat = 46.3935, lon = 8.0655, dpPerM = 0.42f,
+    )
+
+    /** A lift tapped, in the dark. */
+    @Test fun mapLiftTapped() {
+        val u = ui(Query(), now = 630)
+        val m = Live.lifts(mapAssets.osm, u.snapshot!!.status, 630).first { it.code == "M" }
+        mapShot("25_map_lift_dark", u, lat = 46.4000, lon = 8.0700, dpPerM = 0.16f, pick = Pick.OfLift(m), dark = true)
+    }
+
+    /** A restaurant tapped: its hours now, and where to go. */
+    @Test fun mapRestaurantTapped() {
+        val u = ui(Query(), now = 630)
+        val f = foods.single { it.name == "Bergrestaurant Bettmerhorn" }
+        mapShot("26_map_restaurant", u, lat = 46.4130, lon = 8.0790, dpPerM = 0.6f, pick = Pick.OfFood(f))
     }
 
     private val onPiste56 = LatLon(46.40454, 8.07635)
@@ -164,13 +216,13 @@ class ScreenshotTest {
     /** The restaurant at the arrival time is closed by its hours. */
     @Test fun naviRestaurantClosed() = shot("19b_navi_restaurant_closed", ui(Query(goal = food("Gletschertisch"), start = "RA"), now = 700), dark = true)
 
-    @Test fun food() = shot("20_food", ui(Query(), now = 630), tab = 1, section = 3, tall = true)
+    @Test fun food() = shot("20_food", ui(Query(), now = 630), tab = 2, section = 3, tall = true)
 
-    @Test fun lifts() = shot("07_lifts", ui(Query(), now = 630), tab = 1, section = 0, tall = true)
+    @Test fun lifts() = shot("07_lifts", ui(Query(), now = 630), tab = 2, section = 0, tall = true)
 
-    @Test fun slopes() = shot("08_slopes", ui(Query(), now = 630), tab = 1, section = 1)
+    @Test fun slopes() = shot("08_slopes", ui(Query(), now = 630), tab = 2, section = 1)
 
-    @Test fun more() = shot("09_more", ui(Query(), now = 630), tab = 1, section = 2, tall = true, dark = true)
+    @Test fun more() = shot("09_more", ui(Query(), now = 630), tab = 2, section = 2, tall = true, dark = true)
 
     @Test fun naviGpsWalk() = shot("10_navi_gps_walk", ui(Query(goal = "BH"), now = 630, gps = true, here = LatLon(46.37990, 8.03329)), tall = true)
 
