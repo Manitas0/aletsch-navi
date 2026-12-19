@@ -7,6 +7,7 @@ import de.aletschnavi.app.data.OpeningHours
 import de.aletschnavi.app.data.OsmData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
+import de.aletschnavi.app.nav.Means
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Options
 import de.aletschnavi.app.nav.Pause
@@ -40,7 +41,8 @@ class FoodTest {
     private val friday = LocalDate.of(2026, 12, 18)
     private val monday = LocalDate.of(2026, 12, 21)
     private fun food(name: String) = foods.single { it.name == name }
-    private fun ui(q: Query, now: Int, day: LocalDate = friday) = buildUi(snap, now, q, osm, foods = foods, day = day)
+    // With the train and the walks, as many restaurants as possible can be reached.
+    private fun ui(q: Query, now: Int, day: LocalDate = friday) = buildUi(snap, now, q.copy(means = Means.entries.toSet()), osm, foods = foods, day = day)
     private val planner by lazy { Planner(Ski(status.lifts, status.slopes, status.walks), Options()) }
 
     @Test fun theDataHoldsTogether() {

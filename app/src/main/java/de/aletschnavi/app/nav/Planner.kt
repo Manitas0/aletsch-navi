@@ -11,8 +11,18 @@ enum class Levels(val label: String, val allowed: Set<String?>?) {
     BLUE("Nur Blau", setOf("blau")),
 }
 
-/** How the route is planned: [pace] stretches runs and walks (1.5 gemütlich, 0.75 zügig), [levels] limits the slopes. */
-data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL)
+/** What a route may use besides the lifts, which it always may: the runs, the train in the valley, the winter walks. */
+enum class Means(val label: String, val short: String) {
+    SKI("Pisten", "Pisten"),
+    TRAIN("Zug im Tal", "Zug"),
+    WALK("Winterwanderwege", "zu Fuss"),
+}
+
+/**
+ * How the route is planned: [pace] stretches runs and walks (1.5 gemütlich, 0.75 zügig), [levels] limits the slopes,
+ * [means] what it may use besides the lifts.
+ */
+data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL, val means: Set<Means> = Means.entries.toSet())
 
 /** What the planner knows: the state of lifts, slopes and walks. */
 data class Ski(val lifts: List<Lift>, val slopes: List<Slope>, val walks: List<Walk>) {
@@ -43,8 +53,17 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
 
     private fun allowed(p: Slope) = opts.levels.allowed?.contains(p.level) ?: true
 
+    /** Whether the route may use ways of kind [k] at all. */
+    private fun uses(k: Kind) = when (k) {
+        Kind.LIFT -> true
+        Kind.RUN -> Means.SKI in opts.means
+        Kind.TRAIN -> Means.TRAIN in opts.means
+        Kind.WALK -> Means.WALK in opts.means
+    }
+
     /** Can you take [e] if you are at its start at minute [t], and when does it leave? Each waits for its hours to begin, if that is later today. */
     fun take(e: Edge, t: Int): Go? {
+        if (!uses(e.kind)) return null
         fun win(open: Int, close: Int) = if (t < close) Go(maxOf(t, open), close) else null
         return when (e.kind) {
             Kind.TRAIN -> win(Network.TRAIN_HOURS.first, Network.TRAIN_HOURS.last)
@@ -166,8 +185,25 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
         return null
     }
 
-    /** Why a route is shut: the levels chosen, the closed parts in the way (at most 2), or the end of the operating hours. */
+    /**
+     * The fewest of the means left out that would make the route work, with [stays] on the way; of those that do,
+     * the one that arrives first. Null if none does, or nothing is left out.
+     */
+    fun needs(stops: List<List<String>>, t0: Int, stays: List<Int> = emptyList()): Set<Means>? {
+        val missing = Means.entries.filter { it !in opts.means }
+        val sets = (1 until (1 shl missing.size)).map { bits -> missing.filterIndexed { i, _ -> bits and (1 shl i) != 0 }.toSet() }
+        for (n in 1..missing.size) {
+            val works = sets.filter { it.size == n }.mapNotNull { add ->
+                Planner(ski, opts.copy(means = opts.means + add)).legs(stops, t0, stays)?.let { add to it.end }
+            }
+            if (works.isNotEmpty()) return works.minBy { it.second }.first
+        }
+        return null
+    }
+
+    /** Why a route is shut: the means or levels chosen, the closed parts in the way (at most 2), or the end of the operating hours. */
     fun whyShut(stops: List<List<String>>, t0: Int): String {
+        needs(stops, t0)?.let { add -> return "Nur mit " + add.sortedBy { it.ordinal }.joinToString(" und ") { it.label } }
         if (opts.levels != Levels.ALL && Planner(ski, opts.copy(levels = Levels.ALL)).legs(stops, t0) != null)
             return "Nur über Pisten, die du ausgeschlossen hast (${opts.levels.label})"
         val all = Planner(ski.allOpen(), opts)

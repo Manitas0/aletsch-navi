@@ -16,10 +16,12 @@ Braucht Android 8.0 oder neuer.
 
 ## Was die App kann
 
-- **Navi**: Ziel wählen, optional ein Zwischenziel, Abfahrt- oder Ankunftszeit, Tempo (Gemütlich / Normal / Zügig) und Pisten (Alle / Ohne Schwarz / Nur Blau). Die Route erscheint wie ein Linienplan: Pisten in ihrer Farbe, Bahnen gestrichelt, der Zug doppelt, Wege zu Fuss gepunktet.
+- **Navi**: Ziel wählen, optional ein Zwischenziel, Abfahrt- oder Ankunftszeit, Tempo (Gemütlich / Normal / Zügig). Die Route erscheint wie ein Linienplan: Pisten in ihrer Farbe, Bahnen gestrichelt, der Zug doppelt, Wege zu Fuss gepunktet.
+  - **Verkehrsmittel** selbst wählen: Lifte und Talbahnen immer; dazu Pisten (alle, ohne Schwarz oder nur blau), der Zug im Tal (Mörel, Betten, Lax, Fiesch) und Winterwanderwege. Am Anfang nur **Lifte & Pisten**.
+  - Geht ein Ziel nur mit dem Zug oder zu Fuss, sagt die Navi das, mit der Ankunftszeit, und nimmt es auf einen Tipp dazu.
   - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation), auf einer Piste fährst oder in einem Lift sitzt. Auf Piste oder Lift geht die Route ab deren Ende weiter.
   - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten.
-  - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Zu: Lift X“).
+  - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Geschlossen: Lift X“).
 - **Restaurants**: 47 Restaurants, Cafés und Bars nahe den Stationen, suchbar nach Name, „Pizza“, „Bar“ oder Ort. Jedes geht als Ziel, als Start oder zum **Einkehren** unterwegs:
   - Pause wählen (15 Min bis 3 h). Die Navi rechnet Pause und Fussweg ein, sagt, ob du dein Ziel danach noch erreichst, und bis wann du spätestens weiter musst.
   - Ist die Pause zu lang, steht da, wie lang sie höchstens sein darf.

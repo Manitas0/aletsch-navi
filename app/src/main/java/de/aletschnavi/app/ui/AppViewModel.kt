@@ -20,6 +20,7 @@ import de.aletschnavi.app.nav.Geo
 import de.aletschnavi.app.nav.Kind
 import de.aletschnavi.app.nav.LatLon
 import de.aletschnavi.app.nav.Levels
+import de.aletschnavi.app.nav.Means
 import de.aletschnavi.app.nav.Motion
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Options
@@ -66,7 +67,12 @@ data class Query(
     val levels: Levels = Levels.ALL,
     /** Minutes of pause at the stop on the way (a meal, a drink, a rest). */
     val viaStay: Int = 0,
+    /** What the route may use besides the lifts: at first only the runs. */
+    val means: Set<Means> = DEFAULT_MEANS,
 )
+
+/** Lifts and runs: on skis, the train in the valley and the winter walks only when you choose them. */
+val DEFAULT_MEANS: Set<Means> = setOf(Means.SKI)
 
 /** The pause on the way: there at [arrive], [minutes] long until [leave]; [latest] the last minute to go on and still arrive. */
 data class PauseInfo(val arrive: Int, val minutes: Int, val leave: Int, val latest: Int?, val open: OpeningHours.State?)
@@ -110,6 +116,9 @@ data class Ui(
     val goalOpen: OpeningHours.State? = null,
     /** Today, for the opening hours. */
     val day: LocalDate = LocalDate.now(AppViewModel.ZURICH),
+    /** The goal is out of reach with the means chosen, but not with these as well: then you arrive at [altArrival]. */
+    val needs: Set<Means>? = null,
+    val altArrival: Int? = null,
 )
 
 /** What the screens can ask for. The view model does it; previews and tests pass their own. */
@@ -231,6 +240,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), UiActions {
         prefs.edit {
             putString("goal", q.goal); putString("via", q.via); putString("start", q.start); putInt("viaStay", q.viaStay)
             putString("pace", q.pace.name); putString("levels", q.levels.name)
+            putString("means", q.means.joinToString(",") { it.name })
         }
     }
 
@@ -256,6 +266,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app), UiActions {
         viaStay = prefs.getInt("viaStay", 0).coerceIn(0, 600),
         pace = runCatching { Pace.valueOf(prefs.getString("pace", "NORMAL")!!) }.getOrDefault(Pace.NORMAL),
         levels = runCatching { Levels.valueOf(prefs.getString("levels", "ALL")!!) }.getOrDefault(Levels.ALL),
+        means = prefs.getString("means", null)?.let { saved -> saved.split(",").mapNotNull { n -> Means.entries.firstOrNull { it.name == n } }.toSet() }
+            ?: DEFAULT_MEANS,
         )
     }
 
@@ -330,7 +342,8 @@ fun buildUi(
         }
     }
     val status = snap?.status
-    val planner = status?.let { Planner(Ski(it.lifts, it.slopes, it.walks), Options(q.pace.factor, q.levels)) }
+    val ski = status?.let { Ski(it.lifts, it.slopes, it.walks) }
+    val planner = ski?.let { Planner(it, Options(q.pace.factor, q.levels, q.means)) }
     // At a place to eat on the way, the walk there and back belongs to the stop; at the goal, the walk there comes last.
     val viaWalk = viaSpot?.food?.let { viaSpot.walk } ?: 0
     val minStay = 2 * viaWalk
@@ -388,6 +401,16 @@ fun buildUi(
             pause = PauseInfo(arrive, q.viaStay, arrive + q.viaStay, null, viaSpot.food?.let { openAt(it, day, arrive) })
         }
     }
+    // Out of reach with what you chose to use: whether the train or the walks would get you there, and when.
+    var needs: Set<Means>? = null
+    var altArrival: Int? = null
+    if (plan is Plan.Shut && pause == null && planner != null && ski != null && startKey != null && goalSpot != null) {
+        val stops = stopsFrom(startKey!!)
+        planner.needs(stops, startAt, listOf(stay))?.let { add ->
+            needs = add
+            altArrival = Planner(ski, Options(q.pace.factor, q.levels, q.means + add)).legs(stops, startAt, listOf(stay))?.end?.plus(goalWalk)
+        }
+    }
     val arrival = (plan as? Plan.Route)?.let { it.end + goalWalk }
     return Ui(
         snapshot = snap, loading = loading, error = error, now = now, gpsAllowed = gps, roughOnly = gps && !precise,
@@ -396,6 +419,6 @@ fun buildUi(
         startKey = startKey, startAt = startAt, startNote = note, plan = plan, approach = approach,
         alerts = alerts?.takeIf { a -> a.times.any { it > now } },
         foods = foods, startSpot = startSpot, viaSpot = viaSpot, goalSpot = goalSpot, arrival = arrival, pause = pause,
-        goalOpen = goalSpot?.food?.let { f -> arrival?.let { openAt(f, day, it) } }, day = day,
+        goalOpen = goalSpot?.food?.let { f -> arrival?.let { openAt(f, day, it) } }, day = day, needs = needs, altArrival = altArrival,
     )
 }

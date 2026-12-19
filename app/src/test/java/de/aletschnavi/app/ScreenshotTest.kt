@@ -26,6 +26,17 @@ import de.aletschnavi.app.ui.Ui
 import de.aletschnavi.app.ui.UiActions
 import de.aletschnavi.app.ui.buildUi
 import org.junit.Rule
+import de.aletschnavi.app.nav.Means
+import de.aletschnavi.app.ui.DEFAULT_MEANS
+import de.aletschnavi.app.ui.MeansItems
+import androidx.compose.material3.Surface
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -62,8 +73,11 @@ class ScreenshotTest {
     private val friday = LocalDate.of(2026, 12, 18)
     private fun food(name: String) = foods.single { it.name == name }.key
 
-    private fun ui(q: Query, now: Int, gps: Boolean = false, here: LatLon? = null, motion: Motion? = null, alerts: AlertPlan? = null, s: Snapshot = snap) =
-        buildUi(s, now, q, osm, gps = gps, here = here, accuracy = here?.let { 6f }, motion = motion, alerts = alerts, foods = foods, day = friday)
+    /** The screen for [q]; unless [means] says otherwise with the train and the walks, as most of these routes cross the valley. */
+    private fun ui(
+        q: Query, now: Int, gps: Boolean = false, here: LatLon? = null, motion: Motion? = null, alerts: AlertPlan? = null, s: Snapshot = snap,
+        means: Set<Means> = Means.entries.toSet(),
+    ) = buildUi(s, now, q.copy(means = means), osm, gps = gps, here = here, accuracy = here?.let { 6f }, motion = motion, alerts = alerts, foods = foods, day = friday)
 
     private fun shot(name: String, ui: Ui, tab: Int = 0, section: Int = 0, dark: Boolean = false, tall: Boolean = false) {
         if (tall) RuntimeEnvironment.setQualifiers("w411dp-h1500dp")
@@ -74,7 +88,26 @@ class ScreenshotTest {
 
     private val onPiste56 = LatLon(46.40454, 8.07635)
 
-    @Test fun naviFirstStart() = shot("01_navi_first_start", ui(Query(), now = 630))
+    @Test fun naviFirstStart() = shot("01_navi_first_start", ui(Query(), now = 630, means = DEFAULT_MEANS))
+
+    /** Only lifts and runs, as at first: the Fiescheralp is out of reach without the train, and one tap takes it in. */
+    @Test fun naviNeedsTrain() = shot("21_navi_needs_train", ui(Query(goal = "FA", start = "RA"), now = 630, means = DEFAULT_MEANS))
+
+    /** The means to choose, as the menu of the chip shows them. */
+    @Test fun meansMenu() {
+        rule.mainClock.autoAdvance = false
+        rule.setContent {
+            AletschTheme {
+                Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+                    Column(Modifier.width(300.dp).padding(vertical = 8.dp)) {
+                        MeansItems(DEFAULT_MEANS, Levels.ALL, onToggle = {}, onLevels = {})
+                    }
+                }
+            }
+        }
+        rule.mainClock.advanceTimeBy(500)
+        rule.onRoot().captureRoboImage("build/shots/22_means_menu.png")
+    }
 
     @Test fun naviGpsOnPiste() = shot("02_navi_gps_on_piste", ui(Query(goal = "FA"), now = 630, gps = true, here = onPiste56), tall = true)
 
@@ -100,7 +133,7 @@ class ScreenshotTest {
     @Config(qualifiers = "w360dp-h1600dp-xhdpi")
     @Test fun largeText() {
         RuntimeEnvironment.setFontScale(1.5f)
-        shot("14_large_text", ui(Query(goal = "BH", start = "RA", arriveBy = 690), now = 630))
+        shot("14_large_text", ui(Query(goal = "BH", start = "RA", arriveBy = 690), now = 630, means = DEFAULT_MEANS))
     }
 
     /** A report from yesterday, with no connection. */

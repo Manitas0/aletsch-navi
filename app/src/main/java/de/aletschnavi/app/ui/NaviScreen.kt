@@ -21,8 +21,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -50,6 +48,14 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.selected
+import androidx.compose.material3.RadioButton
+import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -77,6 +83,7 @@ import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.nav.Kind
 import de.aletschnavi.app.nav.Levels
 import de.aletschnavi.app.nav.Network
+import de.aletschnavi.app.nav.Means
 import de.aletschnavi.app.nav.Plan
 import de.aletschnavi.app.nav.Step
 import de.aletschnavi.app.nav.Where
@@ -256,9 +263,9 @@ private fun ViaRow(via: Spot, stay: Int, act: UiActions, onPick: (String) -> Uni
 private fun Options(ui: Ui, act: UiActions, onTime: (String) -> Unit) {
     val q = ui.query
     var paceMenu by remember { mutableStateOf(false) }
-    var levelMenu by remember { mutableStateOf(false) }
+    var meansMenu by remember { mutableStateOf(false) }
     val chip = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         AssistChip(
             onClick = { onTime("depart") }, colors = chip,
             leadingIcon = { Icon(AppIcons.Clock, null, Modifier.size(18.dp)) },
@@ -268,6 +275,22 @@ private fun Options(ui: Ui, act: UiActions, onTime: (String) -> Unit) {
             onClick = { onTime("arrive") }, colors = chip,
             label = { Text(q.arriveBy?.let { "Ankunft bis ${hhmm(it)}" } ?: "Ankunft bis …", style = MaterialTheme.typography.labelLarge.merge(Tabular)) },
         )
+        // What the route may use: lifts always; runs (and which), the train and the winter walks as chosen.
+        Box {
+            AssistChip(
+                onClick = { meansMenu = true }, colors = chip,
+                leadingIcon = { Icon(AppIcons.Gondola, null, Modifier.size(18.dp)) },
+                label = { Text(meansLabel(q.means, q.levels)) },
+                trailingIcon = { Icon(AppIcons.ExpandMore, null, Modifier.size(18.dp)) },
+            )
+            DropdownMenu(expanded = meansMenu, onDismissRequest = { meansMenu = false }) {
+                MeansItems(
+                    q.means, q.levels,
+                    onToggle = { m -> act.update { it.copy(means = if (m in it.means) it.means - m else it.means + m) } },
+                    onLevels = { l -> act.update { it.copy(levels = l) } },
+                )
+            }
+        }
         Box {
             AssistChip(
                 onClick = { paceMenu = true }, colors = chip,
@@ -278,15 +301,56 @@ private fun Options(ui: Ui, act: UiActions, onTime: (String) -> Unit) {
                 Pace.entries.forEach { p -> DropdownMenuItem(text = { Text(p.label) }, onClick = { act.update { it.copy(pace = p) }; paceMenu = false }) }
             }
         }
-        Box {
-            AssistChip(
-                onClick = { levelMenu = true }, colors = chip,
-                label = { Text(q.levels.label) },
-                trailingIcon = { Icon(AppIcons.ExpandMore, null, Modifier.size(18.dp)) },
+    }
+}
+
+/** "Lifte & Pisten", "Lifte, blaue Pisten & Zug", "Nur Lifte". */
+fun meansLabel(means: Set<Means>, levels: Levels = Levels.ALL): String {
+    val parts = listOf("Lifte") + Means.entries.filter { it in means }.map {
+        if (it != Means.SKI) it.short else when (levels) { Levels.ALL -> "Pisten"; Levels.NO_BLACK -> "Pisten ohne Schwarz"; Levels.BLUE -> "blaue Pisten" }
+    }
+    return if (parts.size == 1) "Nur Lifte" else parts.dropLast(1).joinToString(", ") + " & " + parts.last()
+}
+
+/**
+ * The means to tick, each with a word on what it is, and under the runs which of them; the menu stays open, so several
+ * can change at once.
+ */
+@Composable
+fun MeansItems(means: Set<Means>, levels: Levels, onToggle: (Means) -> Unit, onLevels: (Levels) -> Unit) {
+    Text(
+        "Lifte und Talbahnen nimmt die Navi immer. Dazu:", Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    Means.entries.forEach { m ->
+        val on = m in means
+        DropdownMenuItem(
+            text = {
+                Column {
+                    Text(m.label, style = MaterialTheme.typography.bodyLarge)
+                    Text(
+                        when (m) {
+                            Means.SKI -> "Ski fahren"
+                            Means.TRAIN -> "Mörel, Betten, Lax, Fiesch"
+                            Means.WALK -> "Zu Fuss, 20 bis 60 Min"
+                        },
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            },
+            leadingIcon = { Checkbox(checked = on, onCheckedChange = null) },
+            onClick = { onToggle(m) },
+            modifier = Modifier.semantics { toggleableState = ToggleableState(on); role = Role.Checkbox },
+        )
+        // Which runs: all, none black, only blue.
+        if (m == Means.SKI && on) Levels.entries.forEach { l ->
+            DropdownMenuItem(
+                text = { Text(l.label, style = MaterialTheme.typography.bodyLarge) },
+                leadingIcon = { RadioButton(selected = levels == l, onClick = null) },
+                onClick = { onLevels(l) },
+                modifier = Modifier.padding(start = 28.dp).semantics { selected = levels == l; role = Role.RadioButton },
+                contentPadding = PaddingValues(horizontal = 12.dp),
             )
-            DropdownMenu(expanded = levelMenu, onDismissRequest = { levelMenu = false }) {
-                Levels.entries.forEach { l -> DropdownMenuItem(text = { Text(l.label) }, onClick = { act.update { it.copy(levels = l) }; levelMenu = false }) }
-            }
         }
     }
 }
@@ -314,11 +378,22 @@ private fun AddVia(hasFood: Boolean, onPick: (String) -> Unit) {
 private enum class Tone { GOOD, WARN, BAD }
 
 /** The answer at a glance: when you arrive ([time]), and whether that works ([pill]). */
-private data class Verdict(val time: Int?, val pill: String, val tone: Tone, val meta: String?)
+private data class Verdict(val time: Int?, val pill: String, val tone: Tone, val meta: String?, val addMeans: Set<Means>? = null)
+
+/** "mit dem Zug", "zu Fuss", "über Pisten", joined: "mit dem Zug und zu Fuss". */
+private fun meansWay(add: Set<Means>): String = add.sortedBy { it.ordinal }.joinToString(" und ") {
+    when (it) { Means.SKI -> "über Pisten"; Means.TRAIN -> "mit dem Zug"; Means.WALK -> "zu Fuss" }
+}
 
 private fun verdictOf(ui: Ui): Verdict? {
     val q = ui.query
     return when (val p = ui.plan ?: return null) {
+        // Out of reach only with what you chose to use: say what else would get you there, and when.
+        is Plan.Shut if ui.needs != null -> Verdict(
+            null, "Nur ${meansWay(ui.needs)} erreichbar", Tone.WARN,
+            ui.altArrival?.let { "Mit ${ui.needs.sortedBy { m -> m.ordinal }.joinToString(" und ") { m -> m.label }} bist du um ${hhmm(it)} da." },
+            addMeans = ui.needs,
+        )
         is Plan.Shut -> Verdict(
             // With a pause on the way that is what fails: without it, the goal would be reached.
             null, when {
@@ -383,7 +458,7 @@ private fun LazyListScope.result(ui: Ui, act: UiActions, askAlerts: () -> Unit, 
             )
         }
         else -> {
-            verdictOf(ui)?.let { v -> item { VerdictBlock(v) } }
+            verdictOf(ui)?.let { v -> item { VerdictBlock(v, act) } }
             if (plan is Plan.Route) {
                 item { Spacer(Modifier.height(18.dp)) }
                 routeItems(ui, plan)
@@ -410,7 +485,7 @@ private fun Hint(text: String) {
 @Composable
 private fun GoalIdeas(act: UiActions, hasFood: Boolean, onFood: () -> Unit) {
     Column {
-        Hint("Wähle dein Ziel. Die Navi plant nur über Lifte und Pisten, die gerade offen sind.")
+        Hint("Wähle dein Ziel. Die Navi plant nur über Lifte und Pisten, die gerade offen sind. Zug und Winterwanderwege kannst du oben dazunehmen.")
         Spacer(Modifier.height(12.dp))
         FlowRow(Modifier.padding(horizontal = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             listOf("BH", "EH", "MF", "FA", "BA", "RA").forEach { key ->
@@ -425,7 +500,7 @@ private fun GoalIdeas(act: UiActions, hasFood: Boolean, onFood: () -> Unit) {
 }
 
 @Composable
-private fun VerdictBlock(v: Verdict) {
+private fun VerdictBlock(v: Verdict, act: UiActions) {
     val (bg, fg) = when (v.tone) {
         Tone.GOOD -> MaterialTheme.colorScheme.secondaryContainer to MaterialTheme.colorScheme.onSecondaryContainer
         Tone.WARN -> MaterialTheme.colorScheme.tertiaryContainer to MaterialTheme.colorScheme.onTertiaryContainer
@@ -436,6 +511,12 @@ private fun VerdictBlock(v: Verdict) {
         Column(Modifier.fillMaxWidth().background(bg, RoundedCornerShape(16.dp)).padding(16.dp)) {
             Text(v.pill, style = MaterialTheme.typography.headlineSmall, color = fg)
             v.meta?.let { Text(it, Modifier.padding(top = 4.dp), style = MaterialTheme.typography.bodyLarge, color = fg) }
+            v.addMeans?.let { add ->
+                Button(
+                    onClick = { act.update { it.copy(means = it.means + add) } }, modifier = Modifier.padding(top = 12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = fg, contentColor = bg),
+                ) { Text(add.sortedBy { it.ordinal }.joinToString(" und ") { it.label } + " dazunehmen") }
+            }
         }
         return
     }
