@@ -34,8 +34,10 @@ Braucht Android 8.0 oder neuer.
 - **Freeride (experimentell)**: Linien abseits der Pisten, nur aus dem Gelände gerechnet.
   - Hangneigungen über 30°, 35°, 40° und 45° farbig auf der Karte, Wildruhezonen und Schutzgebiete rot umrandet.
   - Lawinenstufe aus dem Bulletin wählen; Start antippen (ein Lift gilt ab seiner Bergstation, oder dein Standort), dann eine Station oder Piste als Ziel.
-  - Die Linie führt nur abwärts, nie über die Grenze der Stufe (1: 40°, 2: 35°, 3: 30°; ab Stufe 4 keine Linie) und hält 20 m Abstand zu steilerem Gelände. Schutzgebiete, Seen und Häuser meidet sie, Wald ist langsamer.
-  - Dazu Länge, Höhenmeter, steilste Stelle und Meter über 30°; gibt es keine Linie, steht warum.
+  - Die Linie führt nur abwärts (nie mehr als 3 m über ihren tiefsten Punkt davor), nie über die Grenze der Stufe (1: 40°, 2: 35°, 3: 30°; ab Stufe 4 keine Linie) und hält 20 m Abstand zu steilerem Gelände. Schutzgebiete, Seen und Häuser meidet sie, Wald ist langsamer.
+  - Sie führt durchs offene Gelände, nicht über die Pisten. Nur wo das Gelände daneben zu steil ist, nimmt sie eine offene Piste, die der Pistendienst sichert (laut Bericht von heute, von 9 bis 17 Uhr), und sagt, wie viel davon: „Abseits geht es hier kaum: 950 m auf Pisten (Nr. 70)“.
+  - Bis zu drei Linien, die eigene Wege gehen, jede mit ihrer Nummer auf der Karte und dem, was sie auszeichnet: kürzeste, flachste, wenig Piste, wenig Wald, oder wo sie verläuft. Die Linien sind geglättet, wie man sie fährt.
+  - Dazu Länge, Höhenmeter, Minuten, steilste Stelle abseits der Pisten und Meter über 30°; gibt es keine Linie, steht warum. Wäre es über steilere Hänge viel direkter, steht das auch da.
   - **Keine Empfehlung.** Schnee, Lawinen, Wechten, Felsen unter dem Schnee und Sperrungen kennt die App nicht. Nur mit Lawinenausrüstung, Erfahrung und dem aktuellen Bulletin.
 - **Status**: Die Schlittelpiste, und was jetzt offen ist: Lifte, Pisten, Schlittel- und Winterwanderwege und Restaurants, nach Riederalp, Bettmeralp und Fiesch-Eggishorn.
 - **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst – als Alarm, also pünktlich, auch wenn das Handy in der Tasche schläft. Nach einem Neustart des Handys werden sie wieder gestellt.
@@ -51,7 +53,7 @@ Braucht Android 8.0 oder neuer.
 - Restaurants und Öffnungszeiten stammen aus OpenStreetMap (Stand Dezember 2026) und können veraltet sein; Feiertage und Saisonpausen kennt die App nur, wo OpenStreetMap sie nennt.
 - Die Karte zeigt keine Höhenlinien.
 - Die Buchstaben der Pistenvarianten (z. B. 12a, 45b) stehen nicht alle in OpenStreetMap; wo sie fehlen, sind sie nach dem Pistenplan der Aletsch Arena zugeordnet.
-- Freeride rechnet mit 10-m-Zellen: Kleine Felsstufen, Rinnen und Mulden können fehlen. Die Linie ist ein Experiment und ersetzt weder Lawinenbulletin noch Ausbildung oder Bergführer.
+- Freeride rechnet mit 10-m-Zellen: Kleine Felsstufen, Rinnen und Mulden können fehlen. Pisten sind 30 m breit angenommen. Ob eine Piste gesichert ist, weiss die App nur aus dem Bericht; ohne Bericht von heute und nach 17 Uhr zählt keine Piste als gesichert. Die Linie ist ein Experiment und ersetzt weder Lawinenbulletin noch Ausbildung oder Bergführer.
 - Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von BAV und swisstopo, Winterwanderwege von ASTRA, Gelände von swisstopo.
 - Keine offizielle App der Aletsch Arena.
 

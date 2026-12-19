@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -347,32 +348,43 @@ fun MapScreen(
     var accepted by remember { mutableStateOf(prefs.getBoolean("accepted", false)) }
     var asking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<FreerideResult?>(null) }
+    /** Which of the lines found is shown first and described in the panel. */
+    var shown by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     fun goalPoints(goal: String?): List<Pair<Float, Float>> = when {
         goal == null -> emptyList()
         goal.startsWith("S:") -> Network.BY_KEY[goal.drop(2)]?.points?.map { Proj.x(it) to Proj.y(it) } ?: emptyList()
         else -> pistes.filter { it.ref == goal.drop(2) }.flatMap { p -> (p.xy.indices step 2).map { p.xy[it] to p.xy[it + 1] } }
     }
-    LaunchedEffect(state.freeride, state.startX, state.startY, state.goal, state.danger, map.terrain) {
+    /**
+     * Which runs the ski patrol secures now: those open by the report of today, in the hours of the runs; none without
+     * that report or after hours, when the runs are ground like any other.
+     */
+    val runsSecured = status != null && oldReport(ui) == null && skiNow(ui.now)
+    val secured = remember(pistes, runsSecured) { pistes.map { runsSecured && it.open } }
+    LaunchedEffect(state.freeride, state.startX, state.startY, state.goal, state.danger, map.terrain, secured) {
         result = null
+        shown = 0
         val t = map.terrain
         val d = state.danger
         if (!state.freeride || t == null || d == null || state.startX.isNaN() || state.goal == null) return@LaunchedEffect
         val pts = goalPoints(state.goal)
+        // The runs and ski routes, which a freeride line keeps off where it can, and uses where only they are secured.
+        val tracks = pistes.mapIndexed { i, p -> Freeride.Track(p.ref, p.xy, secured[i]) }
         busy = true
         try {
             result = withContext(Dispatchers.Default) {
-                Freeride.plan(t, state.startX, state.startY, pts, d) { x, y -> Zone.at(map.zones, x, y)?.label }
+                Freeride.plan(t, state.startX, state.startY, pts, d, tracks) { x, y -> Zone.at(map.zones, x, y)?.label }
             }
         } finally { busy = false }
     }
     fun startAt(x: Float, y: Float, name: String) { state.startX = x; state.startY = y; state.startName = name }
-    // A new line is shown whole, above the panel that covers the lower part of the map.
+    // New lines are shown whole, above the panel that covers the lower part of the map.
     LaunchedEffect(result) {
-        val r = result as? FreerideResult.Line ?: return@LaunchedEffect
+        val r = result as? FreerideResult.Lines ?: return@LaunchedEffect
         if (cx.isNaN() || area.width == 0) return@LaunchedEffect
-        val xs = (r.xy.indices step 2).map { r.xy[it] }
-        val ys = (r.xy.indices step 2).map { r.xy[it + 1] }
+        val xs = r.all.flatMap { l -> (l.xy.indices step 2).map { l.xy[it] } }
+        val ys = r.all.flatMap { l -> (l.xy.indices step 2).map { l.xy[it + 1] } }
         val pad = 40 * density
         val above = area.height * 0.55f
         val s = min((area.width - 2 * pad) / max(60f, xs.max() - xs.min()), (above - 2 * pad) / max(60f, ys.max() - ys.min()))
@@ -520,10 +532,19 @@ fun MapScreen(
                     state.goal?.takeIf { it.startsWith("P:") }?.let { g ->
                         pistes.filter { it.ref == g.drop(2) }.forEach { p -> drawPath(Path().apply { addLine(p.xy) }, c.ink.copy(alpha = 0.5f), style = line(8f)) }
                     }
-                    (result as? FreerideResult.Line)?.let { r ->
-                        val path = Path().apply { addLine(r.xy) }
-                        drawPath(path, c.halo, style = line(8f))
-                        drawPath(path, c.ink, style = line(4.5f))
+                    (result as? FreerideResult.Lines)?.let { r ->
+                        // The other lines thin and dashed, the one shown on top of them.
+                        r.all.forEachIndexed { k, l ->
+                            if (k == shown) return@forEachIndexed
+                            val path = Path().apply { addLine(l.xy) }
+                            drawPath(path, c.halo.copy(alpha = 0.8f), style = line(6f))
+                            drawPath(path, c.ink.copy(alpha = 0.6f), style = line(3f, dash = 6f))
+                        }
+                        r.all.getOrNull(shown)?.let { l ->
+                            val path = Path().apply { addLine(l.xy) }
+                            drawPath(path, c.halo, style = line(8f))
+                            drawPath(path, c.ink, style = line(4.5f))
+                        }
                     }
                 }
             }
@@ -612,8 +633,17 @@ fun MapScreen(
                         drawCircle(c.ink, 9f * density, o, style = Stroke(2.5f * density))
                     }
                 }
-                (result as? FreerideResult.Line)?.let { r ->
-                    badge(measure("${r.maxSlope}°", badgeStyle, Color.White), Color.White, sx(r.steepX), sy(r.steepY), c.ink, ::free, density, rounded = true)
+                (result as? FreerideResult.Lines)?.let { r ->
+                    // The steepest point off the runs; a line that is all on runs has none.
+                    r.all.getOrNull(shown)?.takeIf { it.maxSlope > 0 }?.let { l ->
+                        badge(measure("${l.maxSlope}°", badgeStyle, Color.White), Color.White, sx(l.steepX), sy(l.steepY), c.ink, ::free, density, rounded = true)
+                    }
+                    // With several lines, each has its number in its middle, as in the panel.
+                    if (r.all.size > 1) r.all.forEachIndexed { k, l ->
+                        val (mx, my) = middleOf(l.xy)
+                        val fill = if (k == shown) c.ink else c.soft
+                        badge(measure("${k + 1}", badgeStyle, inkOn(fill)), inkOn(fill), sx(mx), sy(my), fill, ::free, density, rounded = true)
+                    }
                 }
             }
             // You: how exact the position is, where you head, and the dot.
@@ -676,7 +706,13 @@ fun MapScreen(
             if (state.freeride) {
                 Spacer(Modifier.height(8.dp))
                 FreeridePanel(
-                    state, result, busy, ui.gpsAllowed && me != null, c,
+                    state, result, shown, { shown = it }, busy, ui.gpsAllowed && me != null,
+                    when {
+                        runsSecured -> null
+                        !skiNow(ui.now) -> "Ausserhalb der Betriebszeit sind die Pisten nicht gesichert und zählen als freies Gelände."
+                        else -> "Ohne Pistenbericht von heute zählen die Pisten als freies Gelände."
+                    },
+                    c,
                     goalName = state.goal?.let { g -> if (g.startsWith("S:")) Network.name(g.drop(2)) else "Piste " + g.drop(2) },
                     onMyPosition = { me?.let { (x, y) -> startAt(x, y, "Dein Standort") } },
                     onClose = { state.freeride = false },
@@ -962,7 +998,8 @@ private fun FreerideNotice(onAccept: () -> Unit, onDismiss: () -> Unit) {
 /** Freeride: the danger of the day, start and goal, and the line found, or why there is none. */
 @Composable
 private fun FreeridePanel(
-    state: MapState, result: FreerideResult?, busy: Boolean, canUseMe: Boolean, c: MapColors, goalName: String?,
+    state: MapState, result: FreerideResult?, shown: Int, onShow: (Int) -> Unit, busy: Boolean, canUseMe: Boolean, runsNote: String?,
+    c: MapColors, goalName: String?,
     onMyPosition: () -> Unit, onClose: () -> Unit,
 ) {
     val uri = LocalUriHandler.current
@@ -1006,21 +1043,52 @@ private fun FreeridePanel(
                 when {
                     state.danger == null -> Text("Wähle die Stufe aus dem Lawinenbulletin von heute.", style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon)
                     busy -> Text("Suche eine Linie …", style = MaterialTheme.typography.bodyMedium)
-                    result is FreerideResult.Line -> {
+                    result is FreerideResult.Lines -> {
+                        val all = result.all
+                        // Several lines: each by its number on the map and what sets it apart.
+                        if (all.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            all.forEachIndexed { k, l ->
+                                SegmentedButton(
+                                    selected = shown == k, onClick = { onShow(k) }, shape = SegmentedButtonDefaults.itemShape(k, all.size),
+                                    colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
+                                    icon = {},
+                                ) { Text("${k + 1} ${l.label}", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
+                            }
+                        }
+                        val l = all[shown.coerceIn(0, all.size - 1)]
                         Text(
-                            "${km(result.length / 1000.0)}, ${result.drop.roundToInt()} m abwärts, ca. ${result.minutes} Min",
+                            "${km(l.length / 1000.0)}, ${l.drop.roundToInt()} m abwärts, ca. ${l.minutes} Min",
                             style = MaterialTheme.typography.titleSmall.merge(Tabular),
                         )
+                        // Steepness off the runs, where the limit of the day holds: the runs are secured.
+                        listOfNotNull(
+                            l.maxSlope.takeIf { it > 0 }?.let { if (l.onPiste >= 50) "Steilste Stelle abseits der Pisten $it°" else "Steilste Stelle $it°" },
+                            "${l.over30.roundToInt()} m über 30°".takeIf { l.over30 >= 10 },
+                            "${(l.forest * 100).roundToInt()} % im Wald".takeIf { l.forest >= 0.1f },
+                        ).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
+                        // How much of it lies on groomed runs: honest where there is no way off them.
+                        val share = if (l.length > 0) l.onPiste / l.length else 0f
                         Text(
-                            "Steilste Stelle ${result.maxSlope}°" +
-                                (if (result.over30 >= 10) ", ${result.over30.roundToInt()} m über 30°" else "") +
-                                (if (result.forest >= 0.1f) ", ${(result.forest * 100).roundToInt()} % im Wald" else ""),
+                            when {
+                                l.onPiste < 50 -> "Ganz abseits der Pisten"
+                                else -> (if (share >= 0.5f) "Abseits geht es hier kaum: " else "") + metres(l.onPiste) + " auf Pisten" +
+                                    (if (l.pistes.isNotEmpty()) " (Nr. ${l.pistes.take(3).joinToString(", ")})" else "")
+                            },
                             style = MaterialTheme.typography.bodyMedium,
+                            color = if (share >= 0.5f) LocalTrail.current.soon else MaterialTheme.colorScheme.onSurface,
                         )
-                        Text("Nur mit LVS, Schaufel und Sonde. Gelände und Schnee vor Ort prüfen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        result.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon) }
+                        Text(
+                            "Nur mit LVS, Schaufel und Sonde. Gelände und Schnee vor Ort prüfen." +
+                                (if (l.onPiste >= 50) " Pisten sind nur in der Betriebszeit gesichert." else ""),
+                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
                     }
                     result is FreerideResult.None -> Text(result.why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
                 }
+                // Without the report of today, or after hours, no run counts as secured: a line may then find no way where only
+                // a run leads down.
+                if (runsNote != null && result != null) Text(runsNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 SlopeLegend(c)
                 Text(
                     "Gelände © swisstopo, Schutzgebiete © BAFU, Pro Natura", style = MaterialTheme.typography.labelSmall,
@@ -1030,6 +1098,9 @@ private fun FreeridePanel(
         }
     }
 }
+
+/** A distance in metres, in tens below a kilometre. */
+private fun metres(m: Float) = if (m >= 1000) km(m / 1000.0) else "${(m / 10).roundToInt() * 10} m"
 
 /** What the colours of the slopes mean, and the protected areas. */
 @Composable

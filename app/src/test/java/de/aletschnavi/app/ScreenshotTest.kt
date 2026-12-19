@@ -129,20 +129,50 @@ class ScreenshotTest {
                 MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.MODERATE,
                     startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", goal = "S:BA")
             },
-            waitFor = "abwärts",
+            waitFor = "m abwärts",
         )
     }
 
-    /** At level 3 the same way is too steep: the reason instead of a line. */
-    @Test fun freerideTooSteep() {
+    /** From the Moosfluh to Riederalp at level 2: two lines that go their own ways, each with its number and what sets it apart. */
+    @Test fun freerideVariants() {
         val mf = Network.BY_KEY.getValue("MF").points.first()
         mapShot(
-            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.3880, lon = 8.0390, dpPerM = 0.16f, dark = true,
+            "31_freeride_variants", ui(Query(), now = 630), lat = 46.3880, lon = 8.0390, dpPerM = 0.16f,
             state = { d ->
-                MapState(Proj.x(8.0390), Proj.y(46.3880), 0.16f * d, freeride = true, danger = Danger.CONSIDERABLE,
+                MapState(Proj.x(8.0390), Proj.y(46.3880), 0.16f * d, freeride = true, danger = Danger.MODERATE,
                     startX = Proj.x(mf), startY = Proj.y(mf), startName = "Bergstation Lift E", goal = "S:RA")
             },
+            waitFor = "m abwärts",
+        )
+    }
+
+    /** From the Fiescheralp down to Lax at level 3: too steep all the way, the reason instead of a line. */
+    @Test fun freerideTooSteep() {
+        val fa = Network.BY_KEY.getValue("FA").points.first()
+        mapShot(
+            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.4000, lon = 8.1100, dpPerM = 0.12f, dark = true,
+            state = { d ->
+                MapState(Proj.x(8.1100), Proj.y(46.4000), 0.12f * d, freeride = true, danger = Danger.CONSIDERABLE,
+                    startX = Proj.x(fa), startY = Proj.y(fa), startName = "Fiescheralp", goal = "S:LA")
+            },
             waitFor = "zu steil",
+        )
+    }
+
+    /**
+     * From the Eggishorn to the Flesch, on a day when run 70 is open: the ground beside it is too steep, so the line
+     * follows the run and says so.
+     */
+    @Test fun freerideOnRuns() {
+        val eh = Network.BY_KEY.getValue("EH").points.first()
+        val open70 = snap.copy(status = snap.status.copy(slopes = snap.status.slopes.map { if (it.id == "70") it.copy(open = true) else it }))
+        mapShot(
+            "32_freeride_on_runs", ui(Query(), now = 630, s = open70), lat = 46.4215, lon = 8.0915, dpPerM = 0.28f,
+            state = { d ->
+                MapState(Proj.x(8.0915), Proj.y(46.4215), 0.28f * d, freeride = true, danger = Danger.MODERATE,
+                    startX = Proj.x(eh), startY = Proj.y(eh), startName = "Eggishorn", goal = "S:FL")
+            },
+            waitFor = "auf Pisten",
         )
     }
 
