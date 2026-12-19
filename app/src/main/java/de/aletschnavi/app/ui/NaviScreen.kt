@@ -40,6 +40,7 @@ import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -69,6 +70,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import de.aletschnavi.app.data.Food
+import de.aletschnavi.app.data.OpeningHours
 import de.aletschnavi.app.data.Slope
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.nav.Kind
@@ -81,7 +84,7 @@ import de.aletschnavi.app.nav.Where
 /** The route: from where, to where, with which options, and the way there drawn like a line on a transit map. */
 @Composable
 fun NaviScreen(ui: Ui, act: UiActions, askGps: () -> Unit, askAlerts: () -> Unit, showStatus: () -> Unit) {
-    var pick by rememberSaveable { mutableStateOf<String?>(null) }   // "start", "goal" or "via"
+    var pick by rememberSaveable { mutableStateOf<String?>(null) }   // "start", "goal" or "via"; "-food" opens the places to eat
     var time by rememberSaveable { mutableStateOf<String?>(null) }   // "depart" or "arrive"
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp)) {
         noticeOf(ui)?.let { text -> item { Notice(text); Spacer(Modifier.height(12.dp)) } }
@@ -89,14 +92,23 @@ fun NaviScreen(ui: Ui, act: UiActions, askGps: () -> Unit, askAlerts: () -> Unit
         item { Spacer(Modifier.height(12.dp)) }
         item { Journey(ui, act, onPick = { pick = it }, onTime = { time = it }, askGps = askGps) }
         item { Spacer(Modifier.height(24.dp)) }
-        result(ui, act, askAlerts)
+        result(ui, act, askAlerts, onPick = { pick = it })
     }
-    pick?.let { which ->
+    pick?.let { pickWhat ->
+        val which = pickWhat.substringBefore("-")
         PlacePicker(
-            title = when (which) { "start" -> "Von wo?"; "via" -> "Über welchen Ort?"; else -> "Wohin?" },
+            title = when (pickWhat) { "start", "start-food" -> "Von wo?"; "via" -> "Über welchen Ort?"; "via-food" -> "Wo einkehren?"; else -> "Wohin?" },
             allowGps = which == "start",
+            foods = ui.foods, day = ui.day, now = ui.now, initialFood = pickWhat.endsWith("-food"),
             onPick = { key ->
-                act.update { q -> when (which) { "start" -> q.copy(start = key); "via" -> q.copy(via = key); else -> q.copy(goal = key) } }
+                act.update { q ->
+                    when (which) {
+                        "start" -> q.copy(start = key)
+                        // A place to eat on the way: an hour, to start with.
+                        "via" -> q.copy(via = key, viaStay = if (key?.startsWith(Food.KEY) == true && q.viaStay == 0) 60 else q.viaStay)
+                        else -> q.copy(goal = key)
+                    }
+                }
                 pick = null
             },
             onDismiss = { pick = null },
@@ -160,7 +172,8 @@ private fun Journey(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (S
             .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp)).padding(14.dp),
     ) {
         // From: a ring, or the GPS sign when the start comes from the position.
-        Row(Modifier.fillMaxWidth().clickable { onPick("start") }, verticalAlignment = Alignment.CenterVertically) {
+        val pickStart = { onPick(if (ui.startSpot?.food != null) "start-food" else "start") }
+        Row(Modifier.fillMaxWidth().clickable(onClick = pickStart), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(28.dp), contentAlignment = Alignment.Center) {
                 if (ui.startFromGps || (q.start == null && ui.gpsAllowed)) Icon(AppIcons.MyLocation, null, Modifier.size(20.dp), tint = ink)
                 else Box(Modifier.size(14.dp).border(3.dp, ink, CircleShape))
@@ -176,7 +189,7 @@ private fun Journey(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (S
                     Text("GPS ungenau, ± ${ui.accuracy.toInt()} m", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
-            TextButton(onClick = { onPick("start") }) { Text("Ändern") }
+            TextButton(onClick = pickStart) { Text("Ändern") }
         }
         if (q.start == null && (!ui.gpsAllowed || ui.roughOnly)) {
             Button(onClick = askGps, modifier = Modifier.padding(start = 38.dp, top = 2.dp, bottom = 4.dp)) {
@@ -188,34 +201,59 @@ private fun Journey(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (S
         Spacer(Modifier.height(8.dp))
         // To: the yellow of the signposts, the one thing to choose.
         Surface(
-            onClick = { onPick("goal") },
+            onClick = { onPick(if (ui.goalSpot?.food != null) "goal-food" else "goal") },
             color = MaterialTheme.colorScheme.tertiary, contentColor = MaterialTheme.colorScheme.onTertiary,
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp),
         ) {
             Row(Modifier.padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Icon(AppIcons.Flag, null, Modifier.size(24.dp))
+                Icon(if (ui.goalSpot?.food != null) AppIcons.Restaurant else AppIcons.Flag, null, Modifier.size(24.dp))
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
                     Text("Nach", style = MaterialTheme.typography.labelMedium)
-                    Text(q.goal?.let(Network::name) ?: "Wohin willst du?", style = MaterialTheme.typography.titleLarge)
+                    Text(ui.goalSpot?.name ?: "Wohin willst du?", style = MaterialTheme.typography.titleLarge)
+                    ui.goalSpot?.food?.let { Text("${it.kind} bei ${Network.name(it.place)}", style = MaterialTheme.typography.bodyMedium) }
                 }
                 Icon(AppIcons.ExpandMore, null)
             }
         }
-        q.via?.let { via ->
-            Row(Modifier.padding(start = 38.dp, top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Text("über ${Network.name(via)}", Modifier.weight(1f).clickable { onPick("via") }, style = MaterialTheme.typography.bodyLarge)
-                IconButton(onClick = { act.update { it.copy(via = null) } }) { Icon(Icons.Default.Close, contentDescription = "Zwischenziel entfernen") }
+        when {
+            ui.viaSpot != null -> ViaRow(ui.viaSpot, q.viaStay, act, onPick)
+            q.goal != null -> AddVia(ui.foods.isNotEmpty(), onPick)
+        }
+        HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 10.dp), color = MaterialTheme.colorScheme.outlineVariant)
+        Options(ui, act, onTime)
+    }
+}
+
+/** The stop on the way, with its pause: none, or from a quarter of an hour to two hours. */
+@Composable
+private fun ViaRow(via: Spot, stay: Int, act: UiActions, onPick: (String) -> Unit) {
+    var menu by remember { mutableStateOf(false) }
+    Column(Modifier.padding(start = 38.dp, top = 6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("über ${via.name}", Modifier.weight(1f).clickable { onPick(if (via.food != null) "via-food" else "via") }, style = MaterialTheme.typography.bodyLarge)
+            IconButton(onClick = { act.update { it.copy(via = null, viaStay = 0) } }) { Icon(Icons.Default.Close, contentDescription = "Zwischenziel entfernen") }
+        }
+        Box {
+            AssistChip(
+                onClick = { menu = true },
+                colors = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                leadingIcon = { Icon(AppIcons.Clock, null, Modifier.size(18.dp)) },
+                label = { Text(if (stay > 0) "${span(stay)} Pause" else "Ohne Pause") },
+                trailingIcon = { Icon(AppIcons.ExpandMore, null, Modifier.size(18.dp)) },
+            )
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                listOf(0, 15, 30, 45, 60, 90, 120, 180).forEach { m ->
+                    DropdownMenuItem(text = { Text(if (m == 0) "Ohne Pause" else "${span(m)} Pause") }, onClick = { act.update { it.copy(viaStay = m) }; menu = false })
+                }
             }
         }
-        Spacer(Modifier.height(10.dp))
-        Options(ui, act, onPick, onTime)
     }
 }
 
 /** The options as small chips that wrap: times, pace, slopes, a stop on the way. */
 @Composable
-private fun Options(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (String) -> Unit) {
+private fun Options(ui: Ui, act: UiActions, onTime: (String) -> Unit) {
     val q = ui.query
     var paceMenu by remember { mutableStateOf(false) }
     var levelMenu by remember { mutableStateOf(false) }
@@ -250,13 +288,24 @@ private fun Options(ui: Ui, act: UiActions, onPick: (String) -> Unit, onTime: (S
                 Levels.entries.forEach { l -> DropdownMenuItem(text = { Text(l.label) }, onClick = { act.update { it.copy(levels = l) }; levelMenu = false }) }
             }
         }
-        if (q.via == null) {
-            AssistChip(
-                onClick = { onPick("via") }, colors = chip,
-                leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(18.dp)) },
-                label = { Text("Zwischenziel") },
-            )
-        }
+    }
+}
+
+/** No stop on the way yet: one for a place, or one to eat. */
+@Composable
+private fun AddVia(hasFood: Boolean, onPick: (String) -> Unit) {
+    val chip = AssistChipDefaults.assistChipColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    FlowRow(Modifier.padding(start = 38.dp, top = 6.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        AssistChip(
+            onClick = { onPick("via") }, colors = chip,
+            leadingIcon = { Icon(Icons.Default.Add, null, Modifier.size(18.dp)) },
+            label = { Text("Zwischenziel") },
+        )
+        if (hasFood) AssistChip(
+            onClick = { onPick("via-food") }, colors = chip,
+            leadingIcon = { Icon(AppIcons.Restaurant, null, Modifier.size(18.dp)) },
+            label = { Text("Einkehren") },
+        )
     }
 }
 
@@ -271,37 +320,55 @@ private fun verdictOf(ui: Ui): Verdict? {
     val q = ui.query
     return when (val p = ui.plan ?: return null) {
         is Plan.Shut -> Verdict(
-            null, if (ui.departAt == null) "Jetzt nicht erreichbar" else "Um ${hhmm(ui.departAt)} nicht erreichbar", Tone.BAD,
+            // With a pause on the way that is what fails: without it, the goal would be reached.
+            null, when {
+                ui.pause != null -> "Pause zu lang"
+                ui.departAt == null -> "Jetzt nicht erreichbar"
+                else -> "Um ${hhmm(ui.departAt)} nicht erreichbar"
+            }, Tone.BAD,
             p.why.replace(" → ", " – ").replace(Regex("^Zu: "), "Geschlossen: "),
         )
         is Plan.Route -> {
             val by = q.arriveBy
             val spare = p.spare
+            val end = ui.arrival ?: p.end
             val tight = if (spare < 30) "Ein Lift schliesst bald nach dir." else null
             val leave = ui.departAt ?: ui.now
-            val duration = span((p.end - leave).coerceAtLeast(0))
+            val duration = span((end - leave).coerceAtLeast(0))
             val trip = if (ui.departAt == null) "In $duration" else "$duration unterwegs"
             when {
-                p.steps.isEmpty() && p.end <= ui.now + 1 -> Verdict(null, "Du bist da", Tone.GOOD, null)
-                p.steps.isEmpty() -> Verdict(p.end, "Gleich da", Tone.GOOD, trip)
-                by != null && p.end > by -> Verdict(p.end, "${p.end - by} Min zu spät", Tone.BAD, "Ankunft bis ${hhmm(by)} geht nicht.")
-                by != null && by - p.end < 10 -> Verdict(p.end, "Knapp", Tone.WARN, "Nur ${by - p.end} Min vor ${hhmm(by)}." + (tight?.let { " $it" } ?: ""))
-                by != null -> Verdict(p.end, "Schaffst du", if (spare < 30) Tone.WARN else Tone.GOOD, "${by - p.end} Min vor ${hhmm(by)}." + (tight?.let { " $it" } ?: ""))
+                p.steps.isEmpty() && p.pauses.isEmpty() && end <= ui.now + 1 -> Verdict(null, "Du bist da", Tone.GOOD, null)
+                p.steps.isEmpty() && p.pauses.isEmpty() -> Verdict(end, "Gleich da", Tone.GOOD, trip)
+                by != null && end > by -> Verdict(
+                    end, "${end - by} Min zu spät", Tone.BAD,
+                    // With a shorter pause it can still work.
+                    ui.pause?.takeIf { it.minutes > 0 && it.latest != null && it.latest - it.arrive < it.minutes }
+                        ?.let { "Mit höchstens ${it.latest!! - it.arrive} Min Pause schaffst du ${hhmm(by)}." }
+                        ?: "Ankunft bis ${hhmm(by)} geht nicht.",
+                )
+                // The way works, but the restaurant at the goal is closed then.
+                ui.goalOpen is OpeningHours.State.Closed -> Verdict(
+                    end, "Bei Ankunft zu", Tone.WARN,
+                    ui.goalOpen.opens?.let { "Öffnet laut OpenStreetMap um ${hhmm(it)}." } ?: "Laut OpenStreetMap heute nicht mehr offen.",
+                )
+                by != null && by - end < 10 -> Verdict(end, "Knapp", Tone.WARN, "Nur ${by - end} Min vor ${hhmm(by)}." + (tight?.let { " $it" } ?: ""))
+                by != null -> Verdict(end, "Schaffst du", if (spare < 30) Tone.WARN else Tone.GOOD, "${by - end} Min vor ${hhmm(by)}." + (tight?.let { " $it" } ?: ""))
                 // The first lift or train leaves only much later (at night, early in the morning).
-                p.steps.first().wait >= 60 -> Verdict(p.end, "Erst ab ${hhmm(p.steps.first().dep)}", Tone.WARN, trip)
-                spare >= 30 -> Verdict(p.end, "Schaffst du", Tone.GOOD, trip)
-                else -> Verdict(p.end, "Knapp", Tone.WARN, "Nur $spare Min, bevor ein Lift schliesst.")
+                p.steps.firstOrNull()?.let { it.wait >= 60 } == true ->
+                    Verdict(end, "Erst ab ${hhmm(p.steps.first().dep)}", Tone.WARN, trip)
+                spare >= 30 -> Verdict(end, "Schaffst du", Tone.GOOD, trip)
+                else -> Verdict(end, "Knapp", Tone.WARN, "Nur $spare Min, bevor ein Lift schliesst.")
             }
         }
     }
 }
 
-private fun LazyListScope.result(ui: Ui, act: UiActions, askAlerts: () -> Unit) {
+private fun LazyListScope.result(ui: Ui, act: UiActions, askAlerts: () -> Unit, onPick: (String) -> Unit) {
     val q = ui.query
     val plan = ui.plan
     when {
         ui.snapshot == null -> item { Hint(if (ui.loading) "Lade den Statusbericht …" else "Noch kein Statusbericht. Tippe oben auf Aktualisieren.") }
-        q.goal == null -> item { GoalIdeas(act) }
+        q.goal == null -> item { GoalIdeas(act, hasFood = ui.foods.isNotEmpty()) { onPick("goal-food") } }
         ui.startKey == null -> item {
             Hint(
                 when {
@@ -341,7 +408,7 @@ private fun Hint(text: String) {
 
 /** Without a goal: what the navi does, and a few goals to start from. */
 @Composable
-private fun GoalIdeas(act: UiActions) {
+private fun GoalIdeas(act: UiActions, hasFood: Boolean, onFood: () -> Unit) {
     Column {
         Hint("Wähle dein Ziel. Die Navi plant nur über Lifte und Pisten, die gerade offen sind.")
         Spacer(Modifier.height(12.dp))
@@ -349,6 +416,10 @@ private fun GoalIdeas(act: UiActions) {
             listOf("BH", "EH", "MF", "FA", "BA", "RA").forEach { key ->
                 SuggestionChip(onClick = { act.update { it.copy(goal = key) } }, label = { Text(Network.name(key)) })
             }
+            if (hasFood) SuggestionChip(
+                onClick = onFood, label = { Text("Restaurant suchen") },
+                icon = { Icon(AppIcons.Restaurant, null, Modifier.size(18.dp)) },
+            )
         }
     }
 }
@@ -386,11 +457,43 @@ private fun VerdictBlock(v: Verdict) {
 
 private enum class Line { RUN, LIFT, TRAIN, WALK, FOOT }
 
+private enum class NoteTone { MUTED, GOOD, WARN, BAD }
+
+/** A line under a stop: the pause, the walk to a place to eat, its hours. */
+private data class Note(val text: String, val tone: NoteTone = NoteTone.MUTED)
+
+/** What the hours of a place to eat say about the minutes [from] to [to] there. */
+private fun hoursNote(state: OpeningHours.State?, from: Int, to: Int): Note? = when (state) {
+    null, OpeningHours.State.Unknown -> null
+    is OpeningHours.State.Closed -> Note(
+        "Laut OpenStreetMap um ${hhmm(from)} geschlossen" + (state.opens?.let { ", öffnet ${hhmm(it)}" } ?: ""), NoteTone.BAD,
+    )
+    is OpeningHours.State.Open -> if (state.until < to) Note("Schliesst laut OpenStreetMap schon um ${closing(state.until)}", NoteTone.WARN)
+        else Note("Offen bis ${closing(state.until)}")
+}
+
+/** The stop on the way with its pause, the walk there and the latest time to go on. */
+private fun pauseStop(ui: Ui, at: Int): Part.Stop {
+    val p = ui.pause
+    val via = ui.viaSpot
+    val notes = ArrayList<Note>()
+    if (p != null) {
+        notes += Note(if (p.minutes > 0) "${span(p.minutes)} Pause, bis ${hhmm(p.leave)}" else "Zwischenhalt", NoteTone.MUTED)
+        via?.food?.let { notes += Note("${via.walk} Min zu Fuss ab ${Network.name(via.place)}") }
+        hoursNote(p.open, p.arrive, p.leave)?.let { notes += it }
+        p.latest?.let {
+            notes += if (it >= p.leave) Note("Spätestens um ${hhmm(it)} weiter", NoteTone.GOOD)
+            else Note("Spätestens um ${hhmm(it)} weiter, sonst zu spät", NoteTone.WARN)
+        }
+    }
+    return Part.Stop(p?.arrive ?: at, via?.name ?: "", notes = notes)
+}
+
 private data class LineStyle(val line: Line, val color: Color)
 
 /** A stop of the route, or the way between two stops. */
 private sealed interface Part {
-    data class Stop(val time: Int?, val name: String, val goal: Boolean = false, val here: Boolean = false) : Part
+    data class Stop(val time: Int?, val name: String, val goal: Boolean = false, val here: Boolean = false, val notes: List<Note> = emptyList()) : Part
     data class Way(val style: LineStyle, val icon: ImageVector, val title: String, val detail: String?, val levels: List<Slope> = emptyList()) : Part
 }
 
@@ -419,6 +522,11 @@ private fun runTitle(slopes: List<List<Slope>>) =
 private fun partsOf(ui: Ui, plan: Plan.Route): List<Part> {
     val parts = ArrayList<Part>()
     val status = ui.snapshot?.status
+    // From a place to eat: the walk to its station first.
+    ui.startSpot?.food?.let { f ->
+        parts += Part.Stop(ui.departAt ?: ui.now, ui.startSpot.name)
+        parts += Part.Way(LineStyle(Line.FOOT, MaterialTheme.colorScheme.onSurfaceVariant), AppIcons.Walk, "Zu Fuss zur Station ${Network.name(f.place)}", "ca. ${ui.startSpot.walk} Min")
+    }
     // From the phone: the walk to the first boarding point, or the rest of the piste or the ride you are on.
     ui.approach?.let { a ->
         parts += Part.Stop(ui.departAt ?: ui.now, "Dein Standort", here = true)
@@ -437,8 +545,9 @@ private fun partsOf(ui: Ui, plan: Plan.Route): List<Part> {
         }
         else -> Unit
     }
+    val pauses = plan.pauses.associateBy { it.before }
     plan.steps.forEachIndexed { i, s ->
-        parts += Part.Stop(s.dep, Network.name(s.edge.a))
+        parts += pauses[i]?.let { pauseStop(ui, it.at) } ?: Part.Stop(s.dep, Network.name(s.edge.a))
         parts += when (s.edge.kind) {
             Kind.LIFT -> Part.Way(
                 styleOf(Kind.LIFT, emptyList()), AppIcons.Gondola, "Lift ${s.lift?.id ?: ""}".trim(),
@@ -451,10 +560,35 @@ private fun partsOf(ui: Ui, plan: Plan.Route): List<Part> {
             Kind.WALK -> Part.Way(styleOf(Kind.WALK, emptyList()), AppIcons.Walk, "Winterwanderweg", listOfNotNull(waitText(s), "ca. ${span(s.arr - s.dep)}").joinToString(", "))
             Kind.TRAIN -> Part.Way(styleOf(Kind.TRAIN, emptyList()), AppIcons.Train, "Zug", listOfNotNull(waitText(s), "ca. ${s.edge.min} Min mit Warten, Fahrplan prüfen").joinToString(", "))
         }
-        if (i == plan.steps.lastIndex) parts += Part.Stop(s.arr, Network.name(s.edge.b), goal = true)
+        if (i == plan.steps.lastIndex) {
+            // The stop on the way can be at the goal's own station: the pause comes last.
+            val endPause = pauses[plan.steps.size]
+            val via = ui.viaSpot
+            when {
+                endPause == null -> parts += goalStop(ui, s.arr, s.edge.b)
+                via?.food != null -> {
+                    parts += pauseStop(ui, endPause.at)
+                    parts += Part.Way(LineStyle(Line.FOOT, MaterialTheme.colorScheme.onSurfaceVariant), AppIcons.Walk, "Zu Fuss zur Station ${Network.name(s.edge.b)}", "ca. ${via.walk} Min")
+                    parts += goalStop(ui, plan.end, s.edge.b)
+                }
+                else -> parts += goalStop(ui, plan.end, s.edge.b).let { g -> g.copy(notes = pauseStop(ui, endPause.at).notes + g.notes) }
+            }
+        }
     }
-    if (plan.steps.isEmpty()) ui.startKey?.let { parts += Part.Stop(plan.end, Network.name(it), goal = true) }
+    if (plan.steps.isEmpty()) {
+        pauses[0]?.let { parts += pauseStop(ui, it.at) }
+        ui.startKey?.let { parts += goalStop(ui, plan.end, it) }
+    }
     return parts
+}
+
+/** The goal: a station, or a place to eat with the walk there and its hours. */
+private fun goalStop(ui: Ui, atStation: Int, station: String): Part.Stop {
+    val g = ui.goalSpot
+    val food = g?.food ?: return Part.Stop(atStation, Network.name(station), goal = true)
+    val arrive = ui.arrival ?: (atStation + g.walk)
+    val notes = listOfNotNull(Note("${g.walk} Min zu Fuss ab ${Network.name(food.place)}"), hoursNote(ui.goalOpen, arrive, arrive))
+    return Part.Stop(arrive, g.name, goal = true, notes = notes)
 }
 
 private fun LazyListScope.routeItems(ui: Ui, plan: Plan.Route) {
@@ -472,6 +606,7 @@ private fun LazyListScope.routeItems(ui: Ui, plan: Plan.Route) {
 }
 
 private const val LINE_WIDTH = 30
+private const val NOTE_TOP = 8
 
 /** The time column grows with the text size, so that "10:30" never breaks. */
 @Composable
@@ -500,14 +635,21 @@ private fun StopRow(stop: Part.Stop, above: LineStyle?, below: LineStyle?) {
     val ink = MaterialTheme.colorScheme.onSurface
     val paper = MaterialTheme.colorScheme.background
     val yellow = MaterialTheme.colorScheme.tertiary
-    Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
+    val nameStyle = if (stop.goal) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium
+    // A stop with notes below its name keeps time, ring and name on one line at the top.
+    val notes = stop.notes.isNotEmpty()
+    Row(
+        Modifier.fillMaxWidth().height(IntrinsicSize.Min).heightIn(min = 40.dp),
+        verticalAlignment = if (notes) Alignment.Top else Alignment.CenterVertically,
+    ) {
         Text(
-            stop.time?.let(::hhmm) ?: "", Modifier.width(timeWidth()).padding(end = 4.dp), maxLines = 1, softWrap = false,
+            stop.time?.let(::hhmm) ?: "", (if (notes) Modifier.alignByBaseline() else Modifier).width(timeWidth()).padding(end = 4.dp),
+            maxLines = 1, softWrap = false,
             style = MaterialTheme.typography.titleMedium.merge(Tabular), textAlign = TextAlign.End,
             color = if (stop.goal) ink else MaterialTheme.colorScheme.onSurface,
         )
         Box(Modifier.width(LINE_WIDTH.dp).fillMaxHeight().drawBehind {
-            val c = size.height / 2
+            val c = if (notes) NOTE_TOP.dp.toPx() + nameStyle.lineHeight.toPx() / 2 else size.height / 2
             above?.let { line(it, 0f, c) }
             below?.let { line(it, c, size.height) }
             val r = (if (stop.goal) 10 else 7).dp.toPx()
@@ -515,10 +657,24 @@ private fun StopRow(stop: Part.Stop, above: LineStyle?, below: LineStyle?) {
             drawCircle(ink, r, Offset(size.width / 2, c), style = Stroke(3.dp.toPx()))
             if (stop.here) drawCircle(ink, 3.dp.toPx(), Offset(size.width / 2, c))
         })
-        Text(
-            stop.name, Modifier.weight(1f).padding(start = 8.dp),
-            style = if (stop.goal) MaterialTheme.typography.titleLarge else MaterialTheme.typography.titleMedium,
-        )
+        Column(
+            (if (notes) Modifier.alignByBaseline() else Modifier).weight(1f)
+                .padding(start = 8.dp, top = if (notes) NOTE_TOP.dp else 0.dp, bottom = if (notes) 10.dp else 0.dp),
+        ) {
+            Text(stop.name, style = nameStyle)
+            val trail = LocalTrail.current
+            stop.notes.forEach { n ->
+                Text(
+                    n.text, style = MaterialTheme.typography.bodyMedium,
+                    color = when (n.tone) {
+                        NoteTone.MUTED -> MaterialTheme.colorScheme.onSurfaceVariant
+                        NoteTone.GOOD -> trail.open
+                        NoteTone.WARN -> trail.soon
+                        NoteTone.BAD -> MaterialTheme.colorScheme.error
+                    },
+                )
+            }
+        }
     }
 }
 
@@ -573,7 +729,7 @@ private fun AlertsRow(ui: Ui, plan: Plan.Route?, act: UiActions, askAlerts: () -
                 Icon(AppIcons.Bell, null, Modifier.size(20.dp))
                 Spacer(Modifier.width(10.dp))
                 Text(
-                    "$left ${if (left == 1) "Warnung" else "Warnungen"} vor Liftschluss für den Weg nach ${Network.name(a.goal)}",
+                    "$left ${if (left == 1) "Warnung" else "Warnungen"} vor Liftschluss für den Weg nach ${a.name}",
                     Modifier.weight(1f).padding(vertical = 12.dp), style = MaterialTheme.typography.bodyMedium,
                 )
                 TextButton(onClick = act::cancelAlerts) { Text("Aus") }

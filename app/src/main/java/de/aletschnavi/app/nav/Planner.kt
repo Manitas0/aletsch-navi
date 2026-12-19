@@ -28,8 +28,11 @@ data class Step(val edge: Edge, val ready: Int, val dep: Int, val arr: Int, val 
     val wait: Int get() = dep - ready
 }
 
+/** A pause of [minutes] at the stop reached at minute [at], before step [before] of the route. */
+data class Pause(val before: Int, val at: Int, val minutes: Int)
+
 sealed interface Plan {
-    data class Route(val steps: List<Step>, val end: Int) : Plan {
+    data class Route(val steps: List<Step>, val end: Int, val pauses: List<Pause> = emptyList()) : Plan {
         /** The least time between leaving on a step and its closing (999 without closing). */
         val spare: Int get() = steps.minOfOrNull { s -> s.close?.let { it - s.dep } ?: 999 } ?: 999
     }
@@ -99,22 +102,29 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
         return null
     }
 
-    /** Leg by leg, through the stops on the way. */
-    fun legs(stops: List<List<String>>, t0: Int): Plan.Route? {
+    /** Leg by leg, through the stops on the way; at each stop on the way a pause of [stays] minutes (in their order). */
+    fun legs(stops: List<List<String>>, t0: Int, stays: List<Int> = emptyList()): Plan.Route? {
         val steps = ArrayList<Step>()
+        val pauses = ArrayList<Pause>()
         var from = stops.first()
         var t = t0
         for (i in 1 until stops.size) {
             val r = route1(from, stops[i], t) ?: return null
             steps.addAll(r.steps)
             t = r.end
+            val stay = if (i < stops.size - 1) stays.getOrElse(i - 1) { 0 } else 0
+            if (stay > 0) {
+                pauses += Pause(steps.size, t, stay)
+                t += stay
+            }
             from = listOf(r.node)
         }
-        return Plan.Route(steps, t)
+        return Plan.Route(steps, t, pauses)
     }
 
-    /** The route through [stops] (each a list of place keys, the first the start), leaving at minute [at]. */
-    fun plan(stops: List<List<String>>, at: Int): Plan = legs(stops, at) ?: Plan.Shut(whyShut(stops, at))
+    /** The route through [stops] (each a list of place keys, the first the start), leaving at minute [at], with pauses on the way. */
+    fun plan(stops: List<List<String>>, at: Int, stays: List<Int> = emptyList()): Plan =
+        legs(stops, at, stays) ?: Plan.Shut(whyShut(stops, at))
 
     private fun shutName(e: Edge): String = when (e.kind) {
         Kind.LIFT -> "Lift " + e.groups[0].joinToString("/") + " (" + Network.name(e.a) + " → " + Network.name(e.b) + ")"

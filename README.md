@@ -1,10 +1,10 @@
 # Aletsch Navi
 
-Android-App für die Aletsch Arena: Status der Schlittelpiste Fiescheralp – Lax, alle Lifte und Pisten live und eine Navi mit GPS, die nur über offene Lifte und Pisten plant.
+Android-App für die Aletsch Arena: Status der Schlittelpiste Fiescheralp – Lax, alle Lifte und Pisten live, Restaurants und eine Navi mit GPS, die nur über offene Lifte und Pisten plant – auch mit Mittagspause unterwegs.
 
 ## Installieren (APK)
 
-1. `Aletsch-Navi-1.0.apk` aufs Handy laden (z. B. aus dem Chat herunterladen).
+1. Die neueste `Aletsch-Navi-….apk` aufs Handy laden (z. B. aus dem Chat herunterladen). Eine neue Version installiert sich über die alte, deine Einstellungen bleiben.
 2. Die Datei antippen. Android fragt, ob die App (Chrome oder „Dateien“) **unbekannte Apps installieren** darf → erlauben.
 3. **Installieren** tippen. Falls Play Protect warnt („unbekannter Entwickler“): **Trotzdem installieren**. Die App ist nicht im Play Store, darum kommt diese Warnung.
 4. Beim ersten Öffnen:
@@ -20,7 +20,11 @@ Braucht Android 8.0 oder neuer.
   - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation), auf einer Piste fährst oder in einem Lift sitzt. Auf Piste oder Lift geht die Route ab deren Ende weiter.
   - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten.
   - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Zu: Lift X“).
-- **Status**: Die Schlittelpiste, und was jetzt offen ist: Lifte, Pisten, Schlittel- und Winterwanderwege, nach Riederalp, Bettmeralp und Fiesch-Eggishorn.
+- **Restaurants**: 47 Restaurants, Cafés und Bars nahe den Stationen, suchbar nach Name, „Pizza“, „Bar“ oder Ort. Jedes geht als Ziel, als Start oder zum **Einkehren** unterwegs:
+  - Pause wählen (15 Min bis 3 h). Die Navi rechnet Pause und Fussweg ein, sagt, ob du dein Ziel danach noch erreichst, und bis wann du spätestens weiter musst.
+  - Ist die Pause zu lang, steht da, wie lang sie höchstens sein darf.
+  - Öffnungszeiten laut OpenStreetMap (bei 19 der 47 bekannt): „bis 16:15“, „ab 11:00“ oder ein Hinweis, wenn es bei deiner Ankunft zu ist.
+- **Status**: Die Schlittelpiste, und was jetzt offen ist: Lifte, Pisten, Schlittel- und Winterwanderwege und Restaurants, nach Riederalp, Bettmeralp und Fiesch-Eggishorn.
 - **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst – als Alarm, also pünktlich, auch wenn das Handy in der Tasche schläft. Nach einem Neustart des Handys werden sie wieder gestellt.
 - **Widget**: Schlittelpiste offen/zu und wie viele Lifte und Pisten jetzt offen sind.
 - **Daten**: Der Statusbericht wird beim Öffnen und bei offener App alle 15 Minuten geladen (ca. 40 KB). Mit Widget zusätzlich alle 30 Minuten im Hintergrund, von 6 bis 22 Uhr. Ohne Netz zeigt die App den letzten Stand und sagt, von wann er ist.
@@ -30,6 +34,7 @@ Braucht Android 8.0 oder neuer.
 
 - Alle Zeiten sind Schätzungen. Pisten zählen nur von 9 bis 17 Uhr.
 - Die Talbahnen (Mörel, Betten, Fiesch) und der Zug haben im Bericht keine Betriebszeiten. Die App nimmt 6 bis 23 Uhr an; dort steht „Fahrplan prüfen“.
+- Restaurants und Öffnungszeiten stammen aus OpenStreetMap (Stand Dezember 2026) und können veraltet sein; Feiertage und Saisonpausen kennt die App nur, wo OpenStreetMap sie nennt.
 - Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von swisstopo.
 - Keine offizielle App der Aletsch Arena.
 
@@ -49,15 +54,15 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 ## Daten und Quellen
 
 - **Statusbericht**: öffentlicher Winter-Statusbericht von [aletscharena.ch](https://www.aletscharena.ch), von der App direkt geladen. `app/src/test/resources/winter.html` enthält nur die Statuszeilen vom 18.12.2026 als Testdaten.
-- **Pisten und Lifte** (`app/src/main/assets/aletsch_osm.json`): Auszug aus [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-Mitwirkende, verfügbar unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
+- **Pisten und Lifte** (`app/src/main/assets/aletsch_osm.json`) und **Restaurants** mit Öffnungszeiten (`app/src/main/assets/aletsch_food.json`): Auszüge aus [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-Mitwirkende, verfügbar unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - **Stationen**: Koordinaten aus der Suche von © [swisstopo](https://www.swisstopo.admin.ch).
 - **Schrift**: [Barlow](https://github.com/jpt/barlow), © The Barlow Project Authors, SIL Open Font License 1.1 (`app/src/main/assets/licenses/barlow-ofl.txt`).
 - **Icons**: einige Pfade aus Material Icons (androidx.compose.material:material-icons-extended), © The Android Open Source Project, Apache License 2.0; die Kabinenbahn ist für diese App gezeichnet.
 
 ## Aufbau
 
-- `data/`: Statusbericht laden, lesen (`StatusParser`) und offline speichern
-- `nav/`: Netz der Stationen, Lifte und Pisten (`Network`), Routenplaner (`Planner`), GPS-Zuordnung (`Geo`)
+- `data/`: Statusbericht laden, lesen (`StatusParser`) und offline speichern; Restaurants (`Food`) und ihre Öffnungszeiten (`OpeningHours`)
+- `nav/`: Netz der Stationen, Lifte und Pisten (`Network`), Routenplaner mit Pausen (`Planner`), GPS-Zuordnung (`Geo`)
 - `ui/`: Compose-Oberfläche und ViewModel
 - `work/`: Hintergrund-Update und Warnungen (WorkManager)
 - `widget/`: Startbildschirm-Widget (Glance)

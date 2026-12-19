@@ -24,8 +24,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Warnings planned today for the route to [goal] (a place key), at these minutes of the day. */
-data class AlertPlan(val goal: String, val times: List<Int>)
+/** Warnings planned today for the route to [goal] (its key; [name] to show), at these minutes of the day. */
+data class AlertPlan(val goal: String, val times: List<Int>, val name: String = Network.name(goal))
 
 /**
  * Warnings 15 minutes before a lift of the route closes. They are alarms, so they come on time even when the phone sleeps
@@ -48,7 +48,8 @@ object Alerts {
     fun planned(context: Context, now: Int = minuteNow()): AlertPlan? {
         val (goal, entries) = load(context) ?: return null
         restore(context, entries, now)
-        return AlertPlan(goal, entries.map { it.at })
+        val name = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("name", null) ?: Network.name(goal)
+        return AlertPlan(goal, entries.map { it.at }, name)
     }
 
     /** Sets again the alarms of today's warnings still ahead: after a restart of the phone or an update of the app. */
@@ -72,7 +73,7 @@ object Alerts {
     }
 
     /** A warning 15 minutes before each lift of [route] closes, in place of earlier ones. Null when none lies ahead. */
-    fun schedule(context: Context, route: Plan.Route, goal: String, now: Int): AlertPlan? {
+    fun schedule(context: Context, route: Plan.Route, goal: String, now: Int, name: String = Network.name(goal)): AlertPlan? {
         cancel(context)
         val entries = ArrayList<Entry>()
         for (s in route.steps) {
@@ -80,16 +81,16 @@ object Alerts {
             val at = close - 15
             if (s.edge.kind != Kind.LIFT || at <= now || entries.any { it.at == at } || entries.size >= MAX) continue
             val title = "Lift ${s.lift?.id ?: ""} schliesst um ${hhmm(close)}".replace("  ", " ")
-            val text = "${Network.name(s.edge.a)} → ${Network.name(s.edge.b)} auf deinem Weg nach ${Network.name(goal)}: noch 15 Minuten."
+            val text = "${Network.name(s.edge.a)} → ${Network.name(s.edge.b)} auf deinem Weg nach $name: noch 15 Minuten."
             entries += Entry(at, FIRST_CODE + entries.size, title, text)
         }
         if (entries.isEmpty()) return null
         entries.forEach { arm(context, it) }
         val json = JSONArray(entries.map { JSONObject().put("at", it.at).put("id", it.id).put("title", it.title).put("text", it.text) })
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit {
-            putString("day", today()); putString("goal", goal); putString("entries", json.toString())
+            putString("day", today()); putString("goal", goal); putString("name", name); putString("entries", json.toString())
         }
-        return AlertPlan(goal, entries.map { it.at })
+        return AlertPlan(goal, entries.map { it.at }, name)
     }
 
     /** The alarm of one warning: exact where the phone allows it, else as near as it can while the phone sleeps. */

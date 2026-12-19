@@ -7,11 +7,13 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
+import de.aletschnavi.app.data.FoodData
 import de.aletschnavi.app.data.OsmData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.LatLon
 import de.aletschnavi.app.nav.Motion
+import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.work.AlertPlan
 import de.aletschnavi.app.nav.Levels
 import de.aletschnavi.app.ui.AletschTheme
@@ -30,6 +32,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.time.LocalDate
 import java.time.ZonedDateTime
 
 /**
@@ -55,8 +58,12 @@ class ScreenshotTest {
         override fun onGpsPermission(granted: Boolean) {}
     }
 
+    private val foods by lazy { FoodData.load(ApplicationProvider.getApplicationContext(), Network::name) }
+    private val friday = LocalDate.of(2026, 12, 18)
+    private fun food(name: String) = foods.single { it.name == name }.key
+
     private fun ui(q: Query, now: Int, gps: Boolean = false, here: LatLon? = null, motion: Motion? = null, alerts: AlertPlan? = null, s: Snapshot = snap) =
-        buildUi(s, now, q, osm, gps = gps, here = here, accuracy = here?.let { 6f }, motion = motion, alerts = alerts)
+        buildUi(s, now, q, osm, gps = gps, here = here, accuracy = here?.let { 6f }, motion = motion, alerts = alerts, foods = foods, day = friday)
 
     private fun shot(name: String, ui: Ui, tab: Int = 0, section: Int = 0, dark: Boolean = false, tall: Boolean = false) {
         if (tall) RuntimeEnvironment.setQualifiers("w411dp-h1500dp")
@@ -106,6 +113,26 @@ class ScreenshotTest {
     /** Late at night the first cable car leaves at 6:00: the verdict says so instead of "Schaffst du". */
     @Test fun naviEarlyMorning() = shot("16_navi_early_morning", ui(Query(goal = "FA", start = "BA"), now = 45))
 
+    /** Lunch at the Bettmerhorn on the way to the Fiescheralp: the pause, the walk, the hours and the latest time to go on. */
+    @Test fun naviLunchOnTheWay() = shot(
+        "17_navi_lunch_on_the_way",
+        ui(Query(goal = "FA", start = "RA", via = food("Bergrestaurant Bettmerhorn"), viaStay = 60), now = 600), tall = true,
+    )
+
+    /** A restaurant as the goal, with the walk from the station and its hours. */
+    @Test fun naviToRestaurant() = shot("18_navi_to_restaurant", ui(Query(goal = food("Bergfreund"), start = "RA"), now = 600), tall = true)
+
+    /** A pause too long for the last lifts: the screen says how long it may be. */
+    @Test fun naviPauseTooLong() = shot(
+        "19_navi_pause_too_long",
+        ui(Query(goal = "FA", start = "RA", via = food("Bergrestaurant Bettmerhorn"), viaStay = 120), now = 900),
+    )
+
+    /** The restaurant at the arrival time is closed by its hours. */
+    @Test fun naviRestaurantClosed() = shot("19b_navi_restaurant_closed", ui(Query(goal = food("Gletschertisch"), start = "RA"), now = 700), dark = true)
+
+    @Test fun food() = shot("20_food", ui(Query(), now = 630), tab = 1, section = 3, tall = true)
+
     @Test fun lifts() = shot("07_lifts", ui(Query(), now = 630), tab = 1, section = 0, tall = true)
 
     @Test fun slopes() = shot("08_slopes", ui(Query(), now = 630), tab = 1, section = 1)
@@ -118,8 +145,14 @@ class ScreenshotTest {
     // text field never lets the test rest, so it has no picture here.)
     /** The place picker as it fills the screen (drawn here without its dialog window). */
     @Test fun placePicker() {
-        rule.setContent { AletschTheme { PlacePickerContent("Wohin?", allowGps = false, onPick = {}, onDismiss = {}) } }
+        rule.setContent { AletschTheme { PlacePickerContent("Wohin?", allowGps = false, foods = foods, day = friday, now = 630, onPick = {}, onDismiss = {}) } }
         rule.onRoot().captureRoboImage("build/shots/10b_place_picker.png")
+    }
+
+    /** The places to eat in the picker, with their hours now. */
+    @Test fun placePickerFood() {
+        rule.setContent { AletschTheme { PlacePickerContent("Über welchen Ort?", allowGps = false, foods = foods, day = friday, now = 630, onPick = {}, onDismiss = {}, initialFood = true) } }
+        rule.onRoot().captureRoboImage("build/shots/10c_place_picker_food.png")
     }
 
     @Test fun timePicker() = dialog("10d_time_picker") { TimeDialog("Ankunft spätestens", null, 630, "Keine", {}, {}) }

@@ -28,6 +28,9 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,56 +47,99 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import java.time.LocalDate
+import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Planner
 
-/** Choosing a place: full screen, searchable, grouped by village; for the start also "my position". */
+/** Choosing a place: full screen, searchable, grouped by village; for the start also "my position"; places to eat on their own tab. */
 @Composable
-fun PlacePicker(title: String, allowGps: Boolean, onPick: (String?) -> Unit, onDismiss: () -> Unit) {
+fun PlacePicker(
+    title: String, allowGps: Boolean, foods: List<Food>, day: LocalDate, now: Int,
+    onPick: (String?) -> Unit, onDismiss: () -> Unit, initialFood: Boolean = false,
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
-            PlacePickerContent(title, allowGps, onPick, onDismiss, Modifier.systemBarsPadding().imePadding())
+            PlacePickerContent(title, allowGps, foods, day, now, onPick, onDismiss, Modifier.systemBarsPadding().imePadding(), initialFood)
         }
     }
 }
 
 @Composable
-fun PlacePickerContent(title: String, allowGps: Boolean, onPick: (String?) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
+fun PlacePickerContent(
+    title: String, allowGps: Boolean, foods: List<Food>, day: LocalDate, now: Int,
+    onPick: (String?) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, initialFood: Boolean = false,
+) {
     var search by remember { mutableStateOf("") }
+    var food by remember { mutableStateOf(initialFood && foods.isNotEmpty()) }
     val f = Planner.norm(search)
-    val places = Network.PLACES.filter { p -> f.isEmpty() || p.names.any { Planner.norm(it).contains(f) } }
+    val places = if (food) emptyMap() else Network.PLACES.filter { p -> f.isEmpty() || p.names.any { Planner.norm(it).contains(f) } }
         .groupBy { areaOfPlace(it.key) }.toSortedMap(compareBy { it.ordinal })
+    // On the tab of the places, a name that is no place may still be a restaurant.
+    val eats = when {
+        food -> foods.filter { foodMatches(it, search) }
+        f.isNotEmpty() && places.isEmpty() -> foods.filter { foodMatches(it, search) }
+        else -> emptyList()
+    }.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.toSortedMap(compareBy { it.ordinal })
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Schliessen") }
             Text(title, style = MaterialTheme.typography.headlineSmall)
         }
+        if (foods.isNotEmpty()) {
+            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
+                listOf("Orte", "Essen & Trinken").forEachIndexed { i, label ->
+                    SegmentedButton(
+                        selected = food == (i == 1), onClick = { food = i == 1 }, shape = SegmentedButtonDefaults.itemShape(i, 2),
+                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.tertiary, activeContentColor = MaterialTheme.colorScheme.onTertiary),
+                    ) { Text(label) }
+                }
+            }
+        }
         OutlinedTextField(
             value = search, onValueChange = { search = it }, singleLine = true,
-            leadingIcon = { Icon(Icons.Default.Search, null) }, placeholder = { Text("Ort suchen") },
+            leadingIcon = { Icon(Icons.Default.Search, null) },
+            placeholder = { Text(if (food) "Name, Pizza, Bar oder Ort" else "Ort suchen") },
             shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
         )
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
-            if (allowGps && f.isEmpty()) item {
+            if (allowGps && f.isEmpty() && !food) item {
                 PlaceRow(name = "Mein Standort", others = "per GPS", leading = { Icon(AppIcons.MyLocation, null, Modifier.size(22.dp)) }) { onPick(null) }
             }
             places.forEach { (area, list) ->
-                item(key = area.name) {
-                    Text(
-                        area.label, Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp),
-                        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+                item(key = area.name) { AreaTitle(area.label) }
                 items(list.sortedBy { it.name }, key = { it.key }) { p ->
                     PlaceRow(name = p.name, others = p.names.drop(1).joinToString(", ").ifEmpty { null }, leading = null) { onPick(p.key) }
                 }
             }
-            if (places.isEmpty()) item {
-                Text("Kein Ort mit «$search». Versuche einen Teil des Namens.", Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (food && f.isEmpty()) item {
+                Text(
+                    "Öffnungszeiten laut OpenStreetMap, ohne Gewähr. Bei manchen fehlen sie.",
+                    Modifier.padding(start = 20.dp, end = 20.dp, top = 8.dp), style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            eats.forEach { (area, list) ->
+                item(key = "food-" + area.name) { AreaTitle(if (food) area.label else "Essen & Trinken, ${area.label}") }
+                items(list, key = { it.key }) { e -> FoodRow(e, foodNow(e, day, now)) { onPick(e.key) } }
+            }
+            if (places.isEmpty() && eats.isEmpty()) item {
+                Text(
+                    if (food) "Nichts mit «$search». Suche nach einem Namen, «Pizza», «Bar» oder einem Ort." else "Kein Ort mit «$search». Versuche einen Teil des Namens.",
+                    Modifier.padding(20.dp), color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
     }
+}
+
+@Composable
+private fun AreaTitle(label: String) {
+    Text(
+        label, Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp),
+        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
 }
 
 @Composable

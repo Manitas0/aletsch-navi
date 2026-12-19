@@ -3,6 +3,7 @@
 package de.aletschnavi.app.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -52,12 +53,15 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import de.aletschnavi.app.data.Lift
 import de.aletschnavi.app.data.Slope
+import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.data.hhmm
+import de.aletschnavi.app.nav.Planner
+import java.time.LocalDate
 
-/** What is open: the sledging run first, then lifts, slopes and the ways on foot and by sledge, by village. */
+/** What is open: the sledging run first, then lifts, slopes, the ways on foot and by sledge, and places to eat, by village. */
 @Composable
-fun StatusScreen(ui: Ui, startSection: Int = 0) {
+fun StatusScreen(ui: Ui, startSection: Int = 0, onGoTo: (String) -> Unit = {}) {
     var section by rememberSaveable { mutableIntStateOf(startSection) }
     var onlyOpen by rememberSaveable { mutableStateOf(true) }
     val s = ui.snapshot?.status
@@ -73,15 +77,15 @@ fun StatusScreen(ui: Ui, startSection: Int = 0) {
         item { Spacer(Modifier.height(20.dp)) }
         item {
             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("Lifte", "Pisten", "Wege").forEachIndexed { i, label ->
+                listOf("Lifte", "Pisten", "Wege", "Essen").forEachIndexed { i, label ->
                     SegmentedButton(
-                        selected = section == i, onClick = { section = i }, shape = SegmentedButtonDefaults.itemShape(i, 3),
+                        selected = section == i, onClick = { section = i }, shape = SegmentedButtonDefaults.itemShape(i, 4),
                         colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.tertiary, activeContentColor = MaterialTheme.colorScheme.onTertiary),
                     ) { Text(label) }
                 }
             }
         }
-        item {
+        if (section != 3) item {
             Row(
                 Modifier.fillMaxWidth().padding(top = 6.dp).toggleable(value = onlyOpen, role = Role.Switch, onValueChange = { onlyOpen = it }),
                 verticalAlignment = Alignment.CenterVertically,
@@ -93,7 +97,8 @@ fun StatusScreen(ui: Ui, startSection: Int = 0) {
         when (section) {
             0 -> liftItems(s.lifts, ui.now, onlyOpen)
             1 -> slopeItems(s.slopes, ui.now, onlyOpen)
-            else -> wayItems(s.sleds, s.walks.map { Slope("", it.name, null, null, it.open) }, onlyOpen)
+            2 -> wayItems(s.sleds, s.walks.map { Slope("", it.name, null, null, it.open) }, onlyOpen)
+            else -> foodItems(ui.foods, ui.day, ui.now, onGoTo)
         }
         item { About() }
     }
@@ -221,20 +226,46 @@ private fun LazyListScope.wayItems(sleds: List<Slope>, walks: List<Slope>, onlyO
     }
 }
 
+/** Places to eat by village; a tap plans the way there. */
+private fun LazyListScope.foodItems(foods: List<Food>, day: LocalDate, now: Int, onGoTo: (String) -> Unit) {
+    if (foods.isEmpty()) return empty("Keine Restaurants geladen.")
+    empty("Tippe auf ein Restaurant, und die Navi plant den Weg dorthin. Öffnungszeiten laut OpenStreetMap, ohne Gewähr.")
+    foods.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+        areaHeader(area.label, "food-${area.name}")
+        items(list, key = { "food-" + it.id }) { f ->
+            val now2 = foodNow(f, day, now)
+            StatusRow(
+                badge = { WayBadge(AppIcons.Restaurant, MaterialTheme.colorScheme.onSurfaceVariant) },
+                name = f.label, meta = foodMeta(f), state = now2?.first, on = now2?.second == true,
+                onClick = { onGoTo(f.key) }, action = "Weg dorthin planen",
+            )
+        }
+    }
+}
+
 @Composable
-private fun StatusRow(badge: @Composable () -> Unit, name: String, meta: String?, state: String, on: Boolean) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).padding(vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+private fun StatusRow(
+    badge: @Composable () -> Unit, name: String, meta: String?, state: String?, on: Boolean,
+    onClick: (() -> Unit)? = null, action: String? = null,
+) {
+    Row(
+        Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClickLabel = action, onClick = onClick) else Modifier)
+            .heightIn(min = 52.dp).padding(vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
         Box(Modifier.widthIn(min = 46.dp)) { badge() }
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
             Text(name, style = MaterialTheme.typography.bodyLarge)
             meta?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
-        Spacer(Modifier.width(8.dp))
-        Text(
-            state, style = MaterialTheme.typography.labelLarge.merge(Tabular),
-            color = if (on) LocalTrail.current.open else MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        state?.let {
+            Spacer(Modifier.width(8.dp))
+            Text(
+                it, style = MaterialTheme.typography.labelLarge.merge(Tabular),
+                color = if (on) LocalTrail.current.open else MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
@@ -267,7 +298,7 @@ private fun About() {
     Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text("Über die App", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Daten aus dem Statusbericht der Aletsch Arena, beim Öffnen und alle 15 Minuten. Pisten und Lifte auf der Karte: " +
+            "Daten aus dem Statusbericht der Aletsch Arena, beim Öffnen und alle 15 Minuten. Pisten und Lifte auf der Karte, Restaurants und ihre Öffnungszeiten: " +
                 "© OpenStreetMap-Mitwirkende (ODbL), Stationen: swisstopo. Keine offizielle App der Aletsch Arena. " +
                 "Die Zeiten der Navi sind Schätzungen; Talbahnen und Zug nach Fahrplan.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,

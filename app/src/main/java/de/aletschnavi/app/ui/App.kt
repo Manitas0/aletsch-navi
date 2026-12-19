@@ -89,7 +89,7 @@ fun App(ui: Ui, act: UiActions, startTab: Int = 0, statusSection: Int = 0) {
             Box(Modifier.widthIn(max = 640.dp)) {
                 when (tab) {
                     0 -> NaviScreen(ui, act, askGps = gps, askAlerts = alerts, showStatus = { tab = 1 })
-                    else -> StatusScreen(ui, statusSection)
+                    else -> StatusScreen(ui, statusSection, onGoTo = { key -> act.update { it.copy(goal = key) }; tab = 0 })
                 }
             }
         }
