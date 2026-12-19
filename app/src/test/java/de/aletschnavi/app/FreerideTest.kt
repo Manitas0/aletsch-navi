@@ -272,6 +272,30 @@ class FreerideTest {
         assertTrue("$lines", lines >= 60)
     }
 
+    /**
+     * From Riederalp down to Mörel the ground above Ried-Mörel is 38° within 20 m of every way: at level 2 no line, but
+     * how steep it gets and where, and that level 1 would give one; at level 1 the line.
+     */
+    @Test fun tooSteepSaysHowSteepAndWhere() {
+        val r = plan("RA", "MO", Danger.MODERATE)
+        assertTrue("$r", r is FreerideResult.None)
+        r as FreerideResult.None
+        assertTrue("${r.cruxSlope}", r.cruxSlope in 36..40)
+        assertTrue(r.why, "${r.cruxSlope}°" in r.why && "35°" in r.why && "Stufe 1" in r.why)
+        // The steep point lies on the way down, below Riederalp and above Mörel, and is that steep there or within 20 m.
+        val i = t.index(r.cruxX, r.cruxY)
+        assertTrue(t.z(i) < t.z(t.index(pts("RA").first().first, pts("RA").first().second)) && t.z(i) > 800)
+        assertEquals(r.cruxSlope, maxOf(t.slopeAt(i), t.nearAt(i)))
+        // At level 3 the same; at level 1 a line, no steeper than 40°.
+        val three = plan("RA", "MO", Danger.CONSIDERABLE) as FreerideResult.None
+        assertTrue(three.why, "30°" in three.why && "Stufe 1" in three.why)
+        lines("RA", "MO", Danger.LOW).forEach { assertKeepsTheRules(it, "RA", "MO", 40) }
+        // Steeper than any level allows: said so.
+        val s = pts("BH").first()
+        val none = Freeride.plan(t, s.first, s.second, pts("BA"), Danger.MODERATE)
+        assertTrue("$none", none is FreerideResult.None && ("Stufe" in none.why || "jeder" in none.why))
+    }
+
     @Test fun onlyDownhillAndNotFromProtectedGround() {
         val up = plan("BA", "BH", Danger.MODERATE)
         assertTrue(up is FreerideResult.None && "nicht tiefer" in up.why)
@@ -287,10 +311,12 @@ class FreerideTest {
     }
 
     @Test fun quickEnough() {
-        val start = System.nanoTime()
-        for ((a, b) in listOf("BH" to "BA", "MF" to "RA", "EH" to "FA", "FA" to "FI", "BH" to "FA")) plan(a, b, Danger.MODERATE)
-        val ms = (System.nanoTime() - start) / 1_000_000
-        assertTrue("$ms ms", ms < 5000)
-        assertTrue(abs(0) == 0)
+        fun ms(block: () -> Unit): Long { val t0 = System.nanoTime(); block(); return (System.nanoTime() - t0) / 1_000_000 }
+        val lines = ms { for ((a, b) in listOf("BH" to "BA", "MF" to "RA", "EH" to "FA", "FA" to "FI", "BH" to "FA")) plan(a, b, Danger.MODERATE) }
+        assertTrue("$lines ms", lines < 5000)
+        // Without a line it looks for the least steepness that gives one, halving: a few more searches.
+        val none = ms { plan("RA", "MO", Danger.CONSIDERABLE) }
+        println("TIMING lines=$lines none=$none")
+        assertTrue("$none ms", none < 2000)
     }
 }

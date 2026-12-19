@@ -381,10 +381,15 @@ fun MapScreen(
     fun startAt(x: Float, y: Float, name: String) { state.startX = x; state.startY = y; state.startName = name }
     // New lines are shown whole, above the panel that covers the lower part of the map.
     LaunchedEffect(result) {
-        val r = result as? FreerideResult.Lines ?: return@LaunchedEffect
+        val r = result ?: return@LaunchedEffect
         if (cx.isNaN() || area.width == 0) return@LaunchedEffect
-        val xs = r.all.flatMap { l -> (l.xy.indices step 2).map { l.xy[it] } }
-        val ys = r.all.flatMap { l -> (l.xy.indices step 2).map { l.xy[it + 1] } }
+        // The lines; or where there is none for being too steep, the start, the goal and the steepest point between.
+        val pts = when (r) {
+            is FreerideResult.Lines -> r.all.flatMap { l -> (l.xy.indices step 2).map { l.xy[it] to l.xy[it + 1] } }
+            is FreerideResult.None -> if (r.cruxX.isNaN()) return@LaunchedEffect else listOf(state.startX to state.startY, r.cruxX to r.cruxY) + goalPoints(state.goal)
+        }
+        val xs = pts.map { it.first }
+        val ys = pts.map { it.second }
         val pad = 40 * density
         val above = area.height * 0.55f
         val s = min((area.width - 2 * pad) / max(60f, xs.max() - xs.min()), (above - 2 * pad) / max(60f, ys.max() - ys.min()))
@@ -644,6 +649,10 @@ fun MapScreen(
                         val fill = if (k == shown) c.ink else c.soft
                         badge(measure("${k + 1}", badgeStyle, inkOn(fill)), inkOn(fill), sx(mx), sy(my), fill, ::free, density, rounded = true)
                     }
+                }
+                // No line: where it gets too steep, in red.
+                (result as? FreerideResult.None)?.takeIf { !it.cruxX.isNaN() }?.let { r ->
+                    badge(measure("${r.cruxSlope}°", badgeStyle, Color.White), Color.White, sx(r.cruxX), sy(r.cruxY), c.zone, ::free, density, rounded = true)
                 }
             }
             // You: how exact the position is, where you head, and the dot.

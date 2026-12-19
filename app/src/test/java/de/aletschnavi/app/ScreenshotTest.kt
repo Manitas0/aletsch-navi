@@ -146,16 +146,19 @@ class ScreenshotTest {
         )
     }
 
-    /** From the Fiescheralp down to Lax at level 3: too steep all the way, the reason instead of a line. */
+    /**
+     * From Riederalp down to Mörel at level 2: above Ried-Mörel the ground within 20 m is steeper than 35°. No line, but
+     * where and how steep it gets, in red, and at which level a line would go.
+     */
     @Test fun freerideTooSteep() {
-        val fa = Network.BY_KEY.getValue("FA").points.first()
+        val ra = Network.BY_KEY.getValue("RA").points.first()
         mapShot(
-            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.4000, lon = 8.1100, dpPerM = 0.12f, dark = true,
+            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.3670, lon = 8.0380, dpPerM = 0.12f, dark = true,
             state = { d ->
-                MapState(Proj.x(8.1100), Proj.y(46.4000), 0.12f * d, freeride = true, danger = Danger.CONSIDERABLE,
-                    startX = Proj.x(fa), startY = Proj.y(fa), startName = "Fiescheralp", goal = "S:LA")
+                MapState(Proj.x(8.0380), Proj.y(46.3670), 0.12f * d, freeride = true, danger = Danger.MODERATE,
+                    startX = Proj.x(ra), startY = Proj.y(ra), startName = "Riederalp", goal = "S:MO")
             },
-            waitFor = "zu steil",
+            waitFor = "Zu steil",
         )
     }
 

@@ -40,7 +40,11 @@ sealed interface FreerideResult {
     /** One to 3 lines, the best first; [note] says that a more direct way would be too steep, if it would be much shorter. */
     class Lines(val all: List<Line>, val note: String?) : FreerideResult
 
-    data class None(val why: String) : FreerideResult
+    /**
+     * No line, and [why]. Where a line would need steeper ground than the danger allows, the point where it gets steepest
+     * ([cruxX], [cruxY]; NaN without one) and how steep the ground is there or within 20 m of it ([cruxSlope]).
+     */
+    data class None(val why: String, val cruxX: Float = Float.NaN, val cruxY: Float = Float.NaN, val cruxSlope: Int = 0) : FreerideResult
 }
 
 /**
@@ -194,10 +198,16 @@ object Freeride {
                 val name = inside?.let { protectedName(t.x(it), t.y(it)) }
                 return FreerideResult.None("Nur durch ein Schutzgebiet" + (name?.let { " ($it)" } ?: "") + ". Dort ist Freeriden verboten oder unerwünscht.")
             }
-            if (limit < 45) Window(t, s, goalCells, goal, steeper, avoidProtected = true, tracks).search(null)?.let {
-                return FreerideResult.None("Nur über Hänge bis $steeper°, zu steil für Lawinenstufe ${danger.label}.")
-            }
-            return FreerideResult.None("Kein Weg abwärts unter $limit° bis zum Ziel.")
+            // Or only over steeper ground: the least steepness that gives a line, and where it gets that steep.
+            val (x, y, slope) = steepest(t, s, goalCells, goal, limit, tracks)
+                ?: return FreerideResult.None("Kein Weg bis zum Ziel, der nur abwärts führt, auch nicht über steilere Hänge.")
+            val level = Danger.entries.filter { (it.maxSlope ?: 0) >= slope }.maxByOrNull { it.level }
+            return FreerideResult.None(
+                "Zu steil: Bis zum Ziel geht es nur über Hänge bis $slope° (rot markiert). " +
+                    (level?.let { "Bei Lawinenstufe ${danger.label} gelten höchstens $limit°, eine Linie gäbe es erst bei Stufe ${it.label}." }
+                        ?: "Das ist bei jeder Lawinenstufe zu steil."),
+                x, y, slope,
+            )
         }
 
         // Other ways: the cells near each line found cost more, and a line counts if it is not much dearer and goes its own way.
@@ -255,6 +265,29 @@ object Freeride {
             }
             taken += l.label
         }
+    }
+
+    /**
+     * Where no line keeps under [limit]: the least steepness up to 45° that gives one, found by halving, and where a line
+     * must be that steep, by the rules of the window (on a run nothing, near the ends the slope alone): the first such
+     * point of the line that keeps off that steep ground wherever a way leads round it. Null if not even 45° gives a line.
+     */
+    private fun steepest(t: Terrain, s: Int, goalCells: Set<Int>, goal: List<Pair<Float, Float>>, limit: Int, tracks: List<Track>): Triple<Float, Float, Int>? {
+        if (limit >= 45) return null
+        var found = Window(t, s, goalCells, goal, 45, avoidProtected = true, tracks).let { w -> w.search(null)?.let { w to it } } ?: return null
+        var lo = limit + 1
+        var hi = 45
+        while (lo < hi) {
+            val mid = (lo + hi) / 2
+            val w = Window(t, s, goalCells, goal, mid, avoidProtected = true, tracks)
+            val p = w.search(null)
+            if (p != null) { found = w to p; hi = mid } else lo = mid + 1
+        }
+        val (w, path) = found
+        // Every line touches ground that steep somewhere: with it dear, the line touches it only where it must.
+        val dear = FloatArray(w.size) { l -> if (w.steepness(w.global(l)) >= hi) 1000f else 0f }
+        val i = w.crux(w.search(dear) ?: path)
+        return Triple(t.x(i), t.y(i), w.steepness(i))
     }
 
     private fun goalCells(t: Terrain, goal: List<Pair<Float, Float>>): Set<Int> {
@@ -381,6 +414,22 @@ object Freeride {
                 if (piste[l] >= 0) f += ON_PISTE                    // off the runs where the ground allows
             }
             return f
+        }
+
+        /** How steep a line in cell [i] counts: by its slope and the ground within 20 m, near the ends its slope alone, on a run nothing. */
+        fun steepness(i: Int): Int {
+            val l = local(i)
+            return if (secured[l]) 0 else if (free[l]) t.slopeAt(i) else max(t.slopeAt(i), t.nearAt(i))
+        }
+
+        /** The first cell that a path touches where it is steepest, by [steepness]. */
+        fun crux(path: IntArray): Int {
+            var best = path[0]
+            for (k in 1 until path.size) cells(t, t.x(path[k - 1]), t.y(path[k - 1]), t.x(path[k]), t.y(path[k])) { i, _, _, _ ->
+                if (steepness(i) > steepness(best)) best = i
+                true
+            }
+            return best
         }
 
         /** How far above the lowest point before it a line may rise in a cell: more on an open run. */
