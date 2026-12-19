@@ -52,6 +52,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,8 +81,8 @@ import de.aletschnavi.app.nav.Where
 /** The route: from where, to where, with which options, and the way there drawn like a line on a transit map. */
 @Composable
 fun NaviScreen(ui: Ui, act: UiActions, askGps: () -> Unit, askAlerts: () -> Unit, showStatus: () -> Unit) {
-    var pick by remember { mutableStateOf<String?>(null) }   // "start", "goal" or "via"
-    var time by remember { mutableStateOf<String?>(null) }   // "depart" or "arrive"
+    var pick by rememberSaveable { mutableStateOf<String?>(null) }   // "start", "goal" or "via"
+    var time by rememberSaveable { mutableStateOf<String?>(null) }   // "depart" or "arrive"
     LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp)) {
         noticeOf(ui)?.let { text -> item { Notice(text); Spacer(Modifier.height(12.dp)) } }
         item { RunLine(ui, showStatus) }
@@ -278,7 +279,8 @@ private fun verdictOf(ui: Ui): Verdict? {
             val spare = p.spare
             val tight = if (spare < 30) "Ein Lift schliesst bald nach dir." else null
             val leave = ui.departAt ?: ui.now
-            val trip = "In ${span((p.end - leave).coerceAtLeast(0))}"
+            val duration = span((p.end - leave).coerceAtLeast(0))
+            val trip = if (ui.departAt == null) "In $duration" else "$duration unterwegs"
             when {
                 p.steps.isEmpty() && p.end <= ui.now + 1 -> Verdict(null, "Du bist da", Tone.GOOD, null)
                 p.steps.isEmpty() -> Verdict(p.end, "Gleich da", Tone.GOOD, trip)
@@ -329,7 +331,7 @@ private fun LazyListScope.result(ui: Ui, act: UiActions, askAlerts: () -> Unit) 
     }
     // Warnings planned earlier stay in view, and can be switched off, whatever the route shows now.
     val route = (plan as? Plan.Route)?.takeIf { ui.startKey != null && q.goal != null && it.steps.isNotEmpty() }
-    if (route != null || ui.alerts != null) item { Spacer(Modifier.height(16.dp)); AlertsRow(ui, route, act, askAlerts) }
+    if ((route != null && canWarn(ui, route)) || ui.alerts != null) item { Spacer(Modifier.height(16.dp)); AlertsRow(ui, route, act, askAlerts) }
 }
 
 @Composable
@@ -553,11 +555,14 @@ internal fun LevelTag(level: String?) {
 
 // ---------- warnings ----------
 
+/** A lift of the route closes, more than 15 minutes from now: a warning can come. */
+private fun canWarn(ui: Ui, plan: Plan.Route) = plan.steps.any { it.edge.kind == Kind.LIFT && it.close != null && it.close - 15 > ui.now }
+
 /** The warnings before a lift closes: planned (for which goal, how many still ahead), or the button to plan them. */
 @Composable
 private fun AlertsRow(ui: Ui, plan: Plan.Route?, act: UiActions, askAlerts: () -> Unit) {
     val a = ui.alerts
-    val canWarn = plan != null && plan.steps.any { it.edge.kind == Kind.LIFT && it.close != null && it.close - 15 > ui.now }
+    val canWarn = plan != null && canWarn(ui, plan)
     Column(Modifier.fillMaxWidth()) {
         if (a != null) {
             val left = a.times.count { it > ui.now }

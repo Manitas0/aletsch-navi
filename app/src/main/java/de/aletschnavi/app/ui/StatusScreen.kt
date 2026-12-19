@@ -38,12 +38,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import de.aletschnavi.app.data.Lift
@@ -78,9 +82,12 @@ fun StatusScreen(ui: Ui, startSection: Int = 0) {
             }
         }
         item {
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 6.dp).toggleable(value = onlyOpen, role = Role.Switch, onValueChange = { onlyOpen = it }),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Text("Nur was jetzt offen ist", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Switch(checked = onlyOpen, onCheckedChange = { onlyOpen = it })
+                Switch(checked = onlyOpen, onCheckedChange = null)
             }
         }
         when (section) {
@@ -270,5 +277,8 @@ private fun About() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         OutlinedButton(onClick = { uri.openUri(StatusParser.URL) }) { Text("Statusbericht im Browser öffnen") }
+        val context = LocalContext.current
+        val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
+        version?.let { Text("Version $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
