@@ -12,6 +12,8 @@ import de.aletschnavi.app.data.FoodData
 import de.aletschnavi.app.data.OpeningHours
 import de.aletschnavi.app.data.OsmData
 import de.aletschnavi.app.map.BaseMap
+import de.aletschnavi.app.map.Terrain
+import de.aletschnavi.app.map.Zone
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
@@ -140,7 +142,12 @@ class AppViewModel(app: Application) : AndroidViewModel(app), UiActions {
     private val foods by lazy { FoodData.load(app, Network::name) }
 
     /** The ground of the map and the lines of runs and lifts, read once in the background. */
-    val mapAssets: StateFlow<MapAssets?> = flow { emit(MapAssets(BaseMap.load(app), osm)) }
+    val mapAssets: StateFlow<MapAssets?> = flow {
+        val base = BaseMap.load(app)
+        emit(MapAssets(base, osm))
+        // The terrain takes a moment longer: the map shows first, the relief and freeride come after.
+        emit(MapAssets.of(base, osm, Terrain.load(app), Zone.load(app)))
+    }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
     private val prefs = app.getSharedPreferences("query", Context.MODE_PRIVATE)

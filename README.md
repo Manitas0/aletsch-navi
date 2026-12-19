@@ -29,7 +29,13 @@ Braucht Android 8.0 oder neuer.
 - **Karte**: Die ganze Aletsch Arena mit Wald, Seen, Dörfern, Häusern, Bahn und Gipfeln. Lifte und Pisten in ihrem Zustand laut Bericht: offene kräftig, geschlossene blass und gestrichelt. Dazu deine Route in Gelb, Restaurants und dein Standort live (Punkt, Genauigkeit, Richtung).
   - Verschieben, mit zwei Fingern zoomen, doppelt tippen zum Vergrössern. „Mein Standort“ folgt dir.
   - Tippe auf einen Lift, eine Piste, eine Station oder ein Restaurant: Zustand, Betriebszeit oder Öffnungszeiten, und „Hierhin“ als Ziel.
-  - Die Karte ist in der App gespeichert und braucht kein Internet; nur der Statusbericht wird geladen.
+  - Die Karte ist in der App gespeichert und braucht kein Internet; nur der Statusbericht wird geladen. Das Relief kommt aus dem Höhenmodell swissALTI3D.
+- **Freeride (experimentell)**: Linien abseits der Pisten, nur aus dem Gelände gerechnet.
+  - Hangneigungen über 30°, 35°, 40° und 45° farbig auf der Karte, Wildruhezonen und Schutzgebiete rot umrandet.
+  - Lawinenstufe aus dem Bulletin wählen; Start antippen (ein Lift gilt ab seiner Bergstation, oder dein Standort), dann eine Station oder Piste als Ziel.
+  - Die Linie führt nur abwärts, nie über die Grenze der Stufe (1: 40°, 2: 35°, 3: 30°; ab Stufe 4 keine Linie) und hält 20 m Abstand zu steilerem Gelände. Schutzgebiete, Seen und Häuser meidet sie, Wald ist langsamer.
+  - Dazu Länge, Höhenmeter, steilste Stelle und Meter über 30°; gibt es keine Linie, steht warum.
+  - **Keine Empfehlung.** Schnee, Lawinen, Wechten, Felsen unter dem Schnee und Sperrungen kennt die App nicht. Nur mit Lawinenausrüstung, Erfahrung und dem aktuellen Bulletin.
 - **Status**: Die Schlittelpiste, und was jetzt offen ist: Lifte, Pisten, Schlittel- und Winterwanderwege und Restaurants, nach Riederalp, Bettmeralp und Fiesch-Eggishorn.
 - **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst – als Alarm, also pünktlich, auch wenn das Handy in der Tasche schläft. Nach einem Neustart des Handys werden sie wieder gestellt.
 - **Widget**: Schlittelpiste offen/zu und wie viele Lifte und Pisten jetzt offen sind.
@@ -41,8 +47,9 @@ Braucht Android 8.0 oder neuer.
 - Alle Zeiten sind Schätzungen. Pisten zählen nur von 9 bis 17 Uhr.
 - Die Talbahnen (Mörel, Betten, Fiesch) und der Zug haben im Bericht keine Betriebszeiten. Die App nimmt 6 bis 23 Uhr an; dort steht „Fahrplan prüfen“.
 - Restaurants und Öffnungszeiten stammen aus OpenStreetMap (Stand Dezember 2026) und können veraltet sein; Feiertage und Saisonpausen kennt die App nur, wo OpenStreetMap sie nennt.
-- Die Karte zeigt kein Gelände und keine Höhenlinien, und im Talboden bei Mörel endet der Untergrund. Lifte sind gerade Linien von Station zu Station.
-- Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von swisstopo.
+- Die Karte zeigt keine Höhenlinien, und im Talboden bei Mörel endet der Untergrund. Lifte sind gerade Linien von Station zu Station.
+- Freeride rechnet mit 10-m-Zellen: Kleine Felsstufen, Rinnen und Mulden können fehlen. Die Linie ist ein Experiment und ersetzt weder Lawinenbulletin noch Ausbildung oder Bergführer.
+- Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen und Gelände von swisstopo.
 - Keine offizielle App der Aletsch Arena.
 
 ## Selbst bauen
@@ -63,6 +70,8 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 - **Statusbericht**: öffentlicher Winter-Statusbericht von [aletscharena.ch](https://www.aletscharena.ch), von der App direkt geladen. `app/src/test/resources/winter.html` enthält nur die Statuszeilen vom 18.12.2026 als Testdaten.
 - **Pisten und Lifte** (`app/src/main/assets/aletsch_osm.json`), die **Karte** (`app/src/main/assets/aletsch_map.json`) und **Restaurants** mit Öffnungszeiten (`app/src/main/assets/aletsch_food.json`): Auszüge aus [OpenStreetMap](https://www.openstreetmap.org/copyright), © OpenStreetMap-Mitwirkende, verfügbar unter der [Open Database License (ODbL) 1.0](https://opendatacommons.org/licenses/odbl/1-0/).
 - **Stationen**: Koordinaten aus der Suche von © [swisstopo](https://www.swisstopo.admin.ch).
+- **Gelände** (`app/src/main/assets/aletsch_terrain.bin`): aus dem Höhenmodell swissALTI3D (2 m, auf 10 m gemittelt), © [swisstopo](https://www.swisstopo.admin.ch), freie Geodaten mit Quellenangabe.
+- **Schutzgebiete** (`app/src/main/assets/aletsch_protected.json`): Wildruhezonen und eidgenössische Jagdbanngebiete © BAFU, Naturschutzgebiete © Pro Natura, über [geo.admin.ch](https://www.geo.admin.ch) (Open Data, Quellenangabe).
 - **Schrift**: [Barlow](https://github.com/jpt/barlow), © The Barlow Project Authors, SIL Open Font License 1.1 (`app/src/main/assets/licenses/barlow-ofl.txt`).
 - **Icons**: einige Pfade aus Material Icons (androidx.compose.material:material-icons-extended), © The Android Open Source Project, Apache License 2.0; die Kabinenbahn ist für diese App gezeichnet.
 
@@ -70,7 +79,8 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 
 - `data/`: Statusbericht laden, lesen (`StatusParser`) und offline speichern; Restaurants (`Food`) und ihre Öffnungszeiten (`OpeningHours`)
 - `nav/`: Netz der Stationen, Lifte und Pisten (`Network`), Routenplaner mit Pausen (`Planner`), GPS-Zuordnung (`Geo`)
-- `map/`: Karte: Untergrund (`BaseMap`), Lifte, Pisten und Route im Zustand des Berichts, Antippen (`Live`)
+- `map/`: Karte: Untergrund (`BaseMap`), Lifte, Pisten und Route im Zustand des Berichts, Antippen (`Live`); Gelände (`Terrain`), Schutzgebiete (`Zone`), Relief und Hangneigung (`Layers`), Freeride-Linien (`Freeride`)
+- `tools/`: `osm_map.py` baut die Karte aus OpenStreetMap, `terrain.py` das Gelände aus swissALTI3D und den Schutzgebieten
 - `ui/`: Compose-Oberfläche und ViewModel
 - `work/`: Hintergrund-Update und Warnungen (WorkManager)
 - `widget/`: Startbildschirm-Widget (Glance)

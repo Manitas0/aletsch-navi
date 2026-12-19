@@ -1,0 +1,117 @@
+package de.aletschnavi.app.map
+
+import android.content.Context
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+import kotlin.math.atan
+import kotlin.math.floor
+import kotlin.math.hypot
+import kotlin.math.roundToInt
+
+/**
+ * The ground of the Aletsch Arena in cells of 10 m in the map's metres ([Proj]): elevation, slope, and where not to
+ * ride. Elevation from swissALTI3D (© swisstopo), protected areas from BAFU and Pro Natura, forest, water and houses
+ * from OpenStreetMap; built by tools/terrain.py into assets/aletsch_terrain.bin.
+ */
+class Terrain(
+    val w: Int, val h: Int, val cell: Float, val x0: Float, val y0: Float,
+    /** Elevation in decimetres above [base] metres. */
+    private val elev: ShortArray, private val base: Int,
+    private val flags: ByteArray,
+) {
+    /** Slope in whole degrees by Horn's method on the 10 m cells, as maps of slopes over 30° are made. */
+    val slope: ByteArray = ByteArray(w * h)
+
+    /** The steepest slope within 20 m of each cell: a line keeps that far from steeper ground, above and below. */
+    val near: ByteArray
+
+    init {
+        for (r in 0 until h) for (c in 0 until w) {
+            fun e(rr: Int, cc: Int) = elev[rr.coerceIn(0, h - 1) * w + cc.coerceIn(0, w - 1)].toFloat()
+            val dzdx = ((e(r - 1, c + 1) + 2 * e(r, c + 1) + e(r + 1, c + 1)) - (e(r - 1, c - 1) + 2 * e(r, c - 1) + e(r + 1, c - 1))) / (8 * cell * 10)
+            val dzdy = ((e(r + 1, c - 1) + 2 * e(r + 1, c) + e(r + 1, c + 1)) - (e(r - 1, c - 1) + 2 * e(r - 1, c) + e(r - 1, c + 1))) / (8 * cell * 10)
+            slope[r * w + c] = Math.toDegrees(atan(hypot(dzdx, dzdy)).toDouble()).roundToInt().coerceIn(0, 90).toByte()
+        }
+        near = maxFilter(slope, 2)
+    }
+
+    private fun maxFilter(a: ByteArray, k: Int): ByteArray {
+        val rows = ByteArray(a.size)
+        for (r in 0 until h) for (c in 0 until w) {
+            var m = 0
+            for (cc in maxOf(0, c - k)..minOf(w - 1, c + k)) m = maxOf(m, a[r * w + cc].toInt())
+            rows[r * w + c] = m.toByte()
+        }
+        val out = ByteArray(a.size)
+        for (r in 0 until h) for (c in 0 until w) {
+            var m = 0
+            for (rr in maxOf(0, r - k)..minOf(h - 1, r + k)) m = maxOf(m, rows[rr * w + c].toInt())
+            out[r * w + c] = m.toByte()
+        }
+        return out
+    }
+
+    fun index(x: Float, y: Float): Int {
+        val c = floor((x - x0) / cell).toInt()
+        val r = floor((y - y0) / cell).toInt()
+        return if (c in 0 until w && r in 0 until h) r * w + c else -1
+    }
+
+    fun x(i: Int) = x0 + (i % w + 0.5f) * cell
+    fun y(i: Int) = y0 + (i / w + 0.5f) * cell
+
+    /** Elevation in metres. */
+    fun z(i: Int) = base + elev[i] / 10f
+    fun slopeAt(i: Int) = slope[i].toInt()
+    fun nearAt(i: Int) = near[i].toInt()
+    fun has(i: Int, flag: Int) = flags[i].toInt() and flag != 0
+
+    /** Light on the ground from the north-west, 0 (shadow) to 1 (full light), for the relief of the map. */
+    fun light(i: Int): Float {
+        val r = i / w
+        val c = i % w
+        fun e(rr: Int, cc: Int) = elev[rr.coerceIn(0, h - 1) * w + cc.coerceIn(0, w - 1)].toFloat() / 10f
+        val dzdx = ((e(r - 1, c + 1) + 2 * e(r, c + 1) + e(r + 1, c + 1)) - (e(r - 1, c - 1) + 2 * e(r, c - 1) + e(r + 1, c - 1))) / (8 * cell)
+        val dzdy = ((e(r + 1, c - 1) + 2 * e(r + 1, c) + e(r + 1, c + 1)) - (e(r - 1, c - 1) + 2 * e(r - 1, c) + e(r - 1, c + 1))) / (8 * cell)
+        // The sun 45° high in the north-west; y grows to the south.
+        val nx = -dzdx
+        val ny = -dzdy
+        val len = kotlin.math.sqrt(nx * nx + ny * ny + 1f)
+        val l = (nx * -0.5f + ny * -0.5f + 0.7071f) / len
+        return l.coerceIn(0f, 1f)
+    }
+
+    companion object {
+        const val FOREST = 1
+        const val WATER = 2
+        const val BUILDING = 4
+        const val PROTECTED = 8
+        const val VILLAGE = 16
+        const val NODATA = 32
+
+        fun load(context: Context): Terrain? = runCatching {
+            parse(context.assets.open("aletsch_terrain.bin").use { it.readBytes() })
+        }.getOrNull()
+
+        fun parse(bytes: ByteArray): Terrain {
+            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
+            val magic = ByteArray(4).also { b.get(it) }
+            require(String(magic, Charsets.US_ASCII) == "ATRN") { "not a terrain" }
+            require(b.short.toInt() == 1) { "unknown version" }
+            val w = b.short.toInt() and 0xFFFF
+            val h = b.short.toInt() and 0xFFFF
+            val cell = b.float
+            val x0 = b.float
+            val y0 = b.float
+            val base = b.short.toInt() and 0xFFFF
+            // Steps along each row, from 0 at its start.
+            val elev = ShortArray(w * h)
+            for (r in 0 until h) {
+                var acc = 0
+                for (c in 0 until w) { acc += b.short; elev[r * w + c] = acc.toShort() }
+            }
+            val flags = ByteArray(w * h).also { b.get(it) }
+            return Terrain(w, h, cell, x0, y0, elev, base, flags)
+        }
+    }
+}

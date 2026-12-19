@@ -44,6 +44,10 @@ import de.aletschnavi.app.map.Proj
 import de.aletschnavi.app.ui.MapAssets
 import de.aletschnavi.app.ui.MapScreen
 import de.aletschnavi.app.ui.MapState
+import de.aletschnavi.app.map.Terrain
+import de.aletschnavi.app.map.Zone
+import de.aletschnavi.app.map.Danger
+import androidx.compose.ui.test.hasText
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -95,21 +99,51 @@ class ScreenshotTest {
 
     private val mapAssets by lazy {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        MapAssets(BaseMap.load(ctx), OsmData.load(ctx))
+        MapAssets.of(BaseMap.load(ctx), OsmData.load(ctx), Terrain.load(ctx), Zone.load(ctx))
     }
 
     /** The map alone, looking at [lat], [lon] with [dpPerM] dp a metre, maybe with a card of what was tapped. */
-    private fun mapShot(name: String, ui: Ui, lat: Double, lon: Double, dpPerM: Float, pick: Pick? = null, dark: Boolean = false) {
+    private fun mapShot(
+        name: String, ui: Ui, lat: Double, lon: Double, dpPerM: Float, pick: Pick? = null, dark: Boolean = false,
+        state: (Float) -> MapState = { density -> MapState(Proj.x(lon), Proj.y(lat), dpPerM * density) }, waitFor: String? = null,
+    ) {
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
         rule.setContent {
             AletschTheme {
                 Surface(color = MaterialTheme.colorScheme.background) {
-                    MapScreen(ui, mapAssets, NoActions, askGps = {}, showNavi = {}, state = MapState(Proj.x(lon), Proj.y(lat), dpPerM * density), startPick = pick)
+                    MapScreen(ui, mapAssets, NoActions, askGps = {}, showNavi = {}, state = state(density), startPick = pick)
                 }
             }
         }
+        waitFor?.let { text -> rule.waitUntil(20_000) { rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() } }
         rule.onRoot().captureRoboImage("build/shots/$name.png")
+    }
+
+    /** Freeride from the top of the Bettmerhorn to Bettmeralp at danger level 2: the slopes, the line and its numbers. */
+    @Test fun freerideLine() {
+        val bh = Network.BY_KEY.getValue("BH").points.first()
+        mapShot(
+            "27_freeride", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f,
+            state = { d ->
+                MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.MODERATE,
+                    startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", goal = "S:BA")
+            },
+            waitFor = "abwärts",
+        )
+    }
+
+    /** At level 3 the same way is too steep: the reason instead of a line. */
+    @Test fun freerideTooSteep() {
+        val bh = Network.BY_KEY.getValue("BH").points.first()
+        mapShot(
+            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f, dark = true,
+            state = { d ->
+                MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.CONSIDERABLE,
+                    startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", goal = "S:BA")
+            },
+            waitFor = "zu steil",
+        )
     }
 
     /** The whole ski area, live: open runs and lifts, closed ones pale; you on piste 56 on the way to the Fiescheralp. */

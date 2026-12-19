@@ -1,6 +1,24 @@
 package de.aletschnavi.app.ui
 
 import androidx.activity.compose.BackHandler
+import android.content.Context
+import androidx.core.content.edit
+import androidx.compose.foundation.border
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.SegmentedButton
+import androidx.compose.material3.SegmentedButtonDefaults
+import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.TextButton
+import androidx.compose.ui.graphics.FilterQuality
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.unit.IntOffset
+import de.aletschnavi.app.map.Danger
+import de.aletschnavi.app.map.Freeride
+import de.aletschnavi.app.map.FreerideResult
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlin.math.roundToInt
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.tween
@@ -56,6 +74,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
@@ -90,6 +109,9 @@ import de.aletschnavi.app.map.MapLift
 import de.aletschnavi.app.map.MapPiste
 import de.aletschnavi.app.map.Pick
 import de.aletschnavi.app.map.Proj
+import de.aletschnavi.app.map.Layers
+import de.aletschnavi.app.map.Terrain
+import de.aletschnavi.app.map.Zone
 import de.aletschnavi.app.nav.Geo
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Plan
@@ -104,23 +126,52 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
 
-/** What the map needs besides the screen state: the ground and the lines of runs and lifts, loaded once. */
-class MapAssets(val base: BaseMap, val osm: OsmData)
+/**
+ * What the map needs besides the screen state, loaded once: the ground and the lines of runs and lifts; for the relief
+ * and freeride lines the terrain, and the protected areas.
+ */
+class MapAssets(
+    val base: BaseMap, val osm: OsmData, val terrain: Terrain? = null, val zones: List<Zone> = emptyList(),
+    val relief: ImageBitmap? = null, val slopes: ImageBitmap? = null,
+) {
+    companion object {
+        /** Everything, with the pictures of relief and slopes drawn from the terrain. */
+        fun of(base: BaseMap, osm: OsmData, terrain: Terrain?, zones: List<Zone>) =
+            MapAssets(base, osm, terrain, zones, terrain?.let { Layers.relief(it) }, terrain?.let { Layers.slopes(it) })
+    }
+}
 
 /**
  * Where the map looks, the middle in metres ([Proj]) and the scale in pixels a metre, and whether it follows you;
  * kept while you switch tabs and when the phone turns.
  */
-class MapState(cx: Float = Float.NaN, cy: Float = Float.NaN, scale: Float = Float.NaN, follow: Boolean = false) {
+class MapState(
+    cx: Float = Float.NaN, cy: Float = Float.NaN, scale: Float = Float.NaN, follow: Boolean = false,
+    freeride: Boolean = false, danger: Danger? = null, startX: Float = Float.NaN, startY: Float = Float.NaN, startName: String = "",
+    goal: String? = null,
+) {
     var cx by mutableFloatStateOf(cx)
     var cy by mutableFloatStateOf(cy)
     var scale by mutableFloatStateOf(scale)
     var follow by mutableStateOf(follow)
 
+    /** Freeride: on or off, the avalanche danger chosen today, the start in metres with its name, the goal ("S:" a station, "P:" a run). */
+    var freeride by mutableStateOf(freeride)
+    var danger by mutableStateOf(danger)
+    var startX by mutableFloatStateOf(startX)
+    var startY by mutableFloatStateOf(startY)
+    var startName by mutableStateOf(startName)
+    var goal by mutableStateOf(goal)
+
     companion object {
         val Saver = listSaver<MapState, Any>(
-            save = { listOf(it.cx, it.cy, it.scale, it.follow) },
-            restore = { MapState(it[0] as Float, it[1] as Float, it[2] as Float, it[3] as Boolean) },
+            save = { listOf(it.cx, it.cy, it.scale, it.follow, it.freeride, it.danger?.ordinal ?: -1, it.startX, it.startY, it.startName, it.goal ?: "") },
+            restore = {
+                MapState(
+                    it[0] as Float, it[1] as Float, it[2] as Float, it[3] as Boolean, it[4] as Boolean,
+                    Danger.entries.getOrNull(it[5] as Int), it[6] as Float, it[7] as Float, it[8] as String, (it[9] as String).ifEmpty { null },
+                )
+            },
         )
     }
 }
@@ -130,6 +181,7 @@ private class MapColors(
     val ground: Color, val rock: Color, val forest: Color, val village: Color, val water: Color, val building: Color,
     val stream: Color, val river: Color, val street: Color, val road: Color, val rail: Color,
     val ink: Color, val soft: Color, val halo: Color, val me: Color, val route: Color, val casing: Color,
+    val zone: Color = Color(0xFFC62828),
 )
 
 private val LightMap = MapColors(
@@ -215,10 +267,11 @@ fun MapScreen(
     val dark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val c = if (dark) DarkMap else LightMap
     val trail = LocalTrail.current
-    val ground = remember(map) { Ground(map.base) }
+    val ground = remember(map.base) { Ground(map.base) }
+    val zonePath = remember(map.zones) { Path().apply { map.zones.forEach { z -> z.rings.forEach { r -> addLine(r); close() } } } }
     val status = ui.snapshot?.status
-    val pistes = remember(map, status) { Live.pistes(map.osm, status) }
-    val lifts = remember(map, status, ui.now) { Live.lifts(map.osm, status, ui.now) }
+    val pistes = remember(map.osm, status) { Live.pistes(map.osm, status) }
+    val lifts = remember(map.osm, status, ui.now) { Live.lifts(map.osm, status, ui.now) }
     // The route: solid where it follows runs, lifts and the railway, dashed on foot.
     val route = remember(ui.plan, pistes) {
         (ui.plan as? Plan.Route)?.let { r ->
@@ -284,6 +337,46 @@ fun MapScreen(
     }
     BackHandler(enabled = picked != null) { picked = null }
 
+    // Freeride: accepted once, then a line from the start to the goal for the danger of the day.
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("freeride", Context.MODE_PRIVATE) }
+    var accepted by remember { mutableStateOf(prefs.getBoolean("accepted", false)) }
+    var asking by remember { mutableStateOf(false) }
+    var result by remember { mutableStateOf<FreerideResult?>(null) }
+    var busy by remember { mutableStateOf(false) }
+    fun goalPoints(goal: String?): List<Pair<Float, Float>> = when {
+        goal == null -> emptyList()
+        goal.startsWith("S:") -> Network.BY_KEY[goal.drop(2)]?.points?.map { Proj.x(it) to Proj.y(it) } ?: emptyList()
+        else -> pistes.filter { it.ref == goal.drop(2) }.flatMap { p -> (p.xy.indices step 2).map { p.xy[it] to p.xy[it + 1] } }
+    }
+    LaunchedEffect(state.freeride, state.startX, state.startY, state.goal, state.danger, map.terrain) {
+        result = null
+        val t = map.terrain
+        val d = state.danger
+        if (!state.freeride || t == null || d == null || state.startX.isNaN() || state.goal == null) return@LaunchedEffect
+        val pts = goalPoints(state.goal)
+        busy = true
+        try {
+            result = withContext(Dispatchers.Default) {
+                Freeride.plan(t, state.startX, state.startY, pts, d) { x, y -> Zone.at(map.zones, x, y)?.label }
+            }
+        } finally { busy = false }
+    }
+    fun startAt(x: Float, y: Float, name: String) { state.startX = x; state.startY = y; state.startName = name }
+    // A new line is shown whole, above the panel that covers the lower part of the map.
+    LaunchedEffect(result) {
+        val r = result as? FreerideResult.Line ?: return@LaunchedEffect
+        if (cx.isNaN() || area.width == 0) return@LaunchedEffect
+        val xs = (r.xy.indices step 2).map { r.xy[it] }
+        val ys = (r.xy.indices step 2).map { r.xy[it + 1] }
+        val pad = 40 * density
+        val above = area.height * 0.55f
+        val s = min((area.width - 2 * pad) / max(60f, xs.max() - xs.min()), (above - 2 * pad) / max(60f, ys.max() - ys.min()))
+            .coerceAtMost(0.8f * density)
+        glide((xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2 + (area.height / 2f - above / 2f) / s, s)
+    }
+    BackHandler(enabled = picked == null && state.freeride) { state.freeride = false }
+
     val foodsNow by rememberUpdatedState(ui.foods)
     val pickLifts by rememberUpdatedState(lifts)
     val pickPistes by rememberUpdatedState(pistes)
@@ -334,9 +427,28 @@ fun MapScreen(
                             if (cx.isNaN()) return@detectTapGestures
                             val x = cx + (p.x - this.size.width / 2f) / scale
                             val y = cy + (p.y - this.size.height / 2f) / scale
-                            // Places to eat count only where the map shows them.
-                            val foods = if (scale / density >= FOOD_DP_PER_M) foodsNow else emptyList()
-                            picked = Live.pick(x, y, 22.dp.toPx() / scale, meNow, foods, pickLifts, pickPistes)
+                            val tol = 22.dp.toPx() / scale
+                            if (state.freeride) {
+                                // First the start: a lift (at its top), a station or any point; then the goal: a station or a run.
+                                val hit = Live.pick(x, y, tol, null, emptyList(), pickLifts, pickPistes)
+                                val hasStart = !state.startX.isNaN()
+                                val t = map.terrain
+                                when {
+                                    hit is Pick.OfLift -> {
+                                        val l = hit.lift
+                                        val topB = t == null || t.index(l.bx, l.by).let { b -> b < 0 || t.index(l.ax, l.ay).let { a -> a < 0 || t.z(b) >= t.z(a) } }
+                                        if (topB) startAt(l.bx, l.by, "Bergstation Lift ${l.code}") else startAt(l.ax, l.ay, "Bergstation Lift ${l.code}")
+                                    }
+                                    hit is Pick.OfPlace && !hasStart -> hit.place.points.first().let { q -> startAt(Proj.x(q), Proj.y(q), hit.place.name) }
+                                    hit is Pick.OfPlace -> state.goal = "S:" + hit.place.key
+                                    hit is Pick.OfPiste && hasStart -> state.goal = "P:" + hit.piste.ref
+                                    else -> startAt(x, y, t?.index(x, y)?.takeIf { it >= 0 }?.let { "Punkt auf ${t.z(it).roundToInt()} m" } ?: "Gewählter Punkt")
+                                }
+                            } else {
+                                // Places to eat count only where the map shows them.
+                                val foods = if (scale / density >= FOOD_DP_PER_M) foodsNow else emptyList()
+                                picked = Live.pick(x, y, tol, meNow, foods, pickLifts, pickPistes)
+                            }
                         },
                     )
                 }
@@ -358,6 +470,16 @@ fun MapScreen(
                 drawPath(ground.forest, c.forest)
                 drawPath(ground.village, c.village)
                 drawPath(ground.water, c.water)
+                map.terrain?.let { t ->
+                    val at = IntOffset(t.x0.roundToInt(), t.y0.roundToInt())
+                    val span = IntSize((t.w * t.cell).roundToInt(), (t.h * t.cell).roundToInt())
+                    map.relief?.let { drawImage(it, dstOffset = at, dstSize = span, alpha = if (dark) 0.75f else 1f, filterQuality = FilterQuality.Low) }
+                    if (state.freeride) map.slopes?.let { drawImage(it, dstOffset = at, dstSize = span, filterQuality = FilterQuality.None) }
+                }
+                if (state.freeride) {
+                    drawPath(zonePath, c.zone.copy(alpha = 0.10f))
+                    drawPath(zonePath, c.zone, style = line(1.5f, dash = 4f))
+                }
                 if (dpm >= 0.35f) drawPath(ground.building, c.building)
                 if (dpm >= 0.12f) drawPath(ground.stream, c.stream, style = line(1f))
                 drawPath(ground.river, c.river, style = line(2.5f))
@@ -382,6 +504,17 @@ fun MapScreen(
                     drawPath(Path().apply { addLine(p.xy) }, LevelColorsPlain.of(p.level, trail) ?: c.soft, style = line(7f))
                 }
                 lifts.sortedBy { it.open }.forEach { l -> drawLift(l, c, density, s, selected = (picked as? Pick.OfLift)?.lift?.code == l.code) }
+                // The freeride line over all, with its goal.
+                if (state.freeride) {
+                    state.goal?.takeIf { it.startsWith("P:") }?.let { g ->
+                        pistes.filter { it.ref == g.drop(2) }.forEach { p -> drawPath(Path().apply { addLine(p.xy) }, c.ink.copy(alpha = 0.5f), style = line(8f)) }
+                    }
+                    (result as? FreerideResult.Line)?.let { r ->
+                        val path = Path().apply { addLine(r.xy) }
+                        drawPath(path, c.halo, style = line(8f))
+                        drawPath(path, c.ink, style = line(4.5f))
+                    }
+                }
             }
             fun sx(x: Float) = size.width / 2f + (x - cx) * s
             fun sy(y: Float) = size.height / 2f + (y - cy) * s
@@ -453,6 +586,24 @@ fun MapScreen(
                 val color = (LevelColorsPlain.of(p.level, trail) ?: c.soft).let { if (p.open) it else it.copy(alpha = 0.55f) }
                 badge(measure(p.ref, badgeStyle, inkOn(color)), inkOn(color), sx(x), sy(y), color, ::free, density, rounded = false)
             }
+            // Freeride: the start, the goal station and the steepest point of the line.
+            if (state.freeride) {
+                if (!state.startX.isNaN()) {
+                    val o = Offset(sx(state.startX), sy(state.startY))
+                    drawCircle(c.halo, 8f * density, o)
+                    drawCircle(c.ink, 6f * density, o)
+                    label("Start", stationStyle, o.x, o.y, c.ink)
+                }
+                state.goal?.takeIf { it.startsWith("S:") }?.let { g ->
+                    Network.BY_KEY[g.drop(2)]?.points?.first()?.let { q ->
+                        val o = Offset(sx(Proj.x(q)), sy(Proj.y(q)))
+                        drawCircle(c.ink, 9f * density, o, style = Stroke(2.5f * density))
+                    }
+                }
+                (result as? FreerideResult.Line)?.let { r ->
+                    badge(measure("${r.maxSlope}°", badgeStyle, Color.White), Color.White, sx(r.steepX), sy(r.steepY), c.ink, ::free, density, rounded = true)
+                }
+            }
             // You: how exact the position is, where you head, and the dot.
             meAt?.let { o ->
                 ui.accuracy?.let { a ->
@@ -480,8 +631,15 @@ fun MapScreen(
         // Below: what was tapped, or the legend; to the right the buttons.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                if (picked == null) Legend(c, trail.blue, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (picked == null && !state.freeride) Legend(c, trail.blue, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (map.terrain != null) FreerideToggle(on = state.freeride, ink = c.ink) {
+                        when {
+                            state.freeride -> state.freeride = false
+                            accepted -> { picked = null; state.freeride = true }
+                            else -> asking = true
+                        }
+                    }
                     SmallFloatingActionButton(onClick = { if (!cx.isNaN()) glide(cx, cy, scale * 2) }, containerColor = MaterialTheme.colorScheme.surface) {
                         Icon(Icons.Default.Add, contentDescription = "Vergrössern")
                     }
@@ -503,12 +661,24 @@ fun MapScreen(
                     ) { Icon(AppIcons.MyLocation, contentDescription = if (follow) "Folgt deinem Standort" else "Mein Standort") }
                 }
             }
-            picked?.let { p ->
+            if (state.freeride) {
+                Spacer(Modifier.height(8.dp))
+                FreeridePanel(
+                    state, result, busy, ui.gpsAllowed && me != null, c,
+                    goalName = state.goal?.let { g -> if (g.startsWith("S:")) Network.name(g.drop(2)) else "Piste " + g.drop(2) },
+                    onMyPosition = { me?.let { (x, y) -> startAt(x, y, "Dein Standort") } },
+                    onClose = { state.freeride = false },
+                )
+            } else picked?.let { p ->
                 Spacer(Modifier.height(8.dp))
                 PickCard(p, ui, act, onClose = { picked = null })
             }
         }
     }
+    if (asking) FreerideNotice(
+        onAccept = { prefs.edit { putBoolean("accepted", true) }; accepted = true; asking = false; picked = null; state.freeride = true },
+        onDismiss = { asking = false },
+    )
 }
 
 /** The stations named even on the whole map. */
@@ -643,7 +813,7 @@ private fun Legend(c: MapColors, blue: Color, modifier: Modifier) {
             }
         }
         Text(
-            "© OpenStreetMap-Mitwirkende", Modifier.padding(start = 4.dp, top = 4.dp),
+            "© OpenStreetMap-Mitwirkende, swisstopo", Modifier.padding(start = 4.dp, top = 4.dp),
             style = MaterialTheme.typography.labelSmall, color = c.soft,
         )
     }
@@ -723,5 +893,130 @@ private fun GoButtons(act: UiActions, key: String, food: Boolean) {
         FilledTonalButton(onClick = { act.update { it.copy(goal = key) } }) { Text("Hierhin") }
         if (food) OutlinedButton(onClick = { act.update { it.copy(via = key, viaStay = if (it.viaStay == 0) 60 else it.viaStay) } }) { Text("Einkehren") }
         else OutlinedButton(onClick = { act.update { it.copy(start = key) } }) { Text("Von hier") }
+    }
+}
+
+/** The switch for freeride: off a plain pill, on a dark one. */
+@Composable
+private fun FreerideToggle(on: Boolean, ink: Color, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, shape = RoundedCornerShape(20.dp),
+        color = if (on) ink else MaterialTheme.colorScheme.surface, contentColor = if (on) inkOn(ink) else MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.shadow(3.dp, RoundedCornerShape(20.dp)).semantics { contentDescription = if (on) "Freeride beenden" else "Freeride, experimentell" },
+    ) {
+        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Ski, null, Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            Text("Freeride", style = MaterialTheme.typography.labelLarge)
+        }
+    }
+}
+
+/** Said once, before the first line: what the lines are, and what they are not. */
+@Composable
+private fun FreerideNotice(onAccept: () -> Unit, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Freeride ist ein Experiment") },
+        text = {
+            Text(
+                "Die App rechnet Linien nur aus dem Gelände: Höhe, Hangneigung, Wald und Schutzgebiete. Schnee, Lawinen, " +
+                    "Wechten, Felsen unter dem Schnee und Sperrungen kennt sie nicht.\n\n" +
+                    "Abseits der Pisten bist du selbst verantwortlich. Prüfe das Lawinenbulletin, fahre nur mit LVS, Schaufel " +
+                    "und Sonde, nie allein, und im Zweifel mit einem Bergführer.\n\n" +
+                    "Wildruhezonen und Schutzgebiete meidet die Linie. Halte dich auch vor Ort daran.",
+            )
+        },
+        confirmButton = { TextButton(onClick = onAccept) { Text("Verstanden") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Abbrechen") } },
+    )
+}
+
+/** Freeride: the danger of the day, start and goal, and the line found, or why there is none. */
+@Composable
+private fun FreeridePanel(
+    state: MapState, result: FreerideResult?, busy: Boolean, canUseMe: Boolean, c: MapColors, goalName: String?,
+    onMyPosition: () -> Unit, onClose: () -> Unit,
+) {
+    val uri = LocalUriHandler.current
+    Surface(
+        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
+        modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(20.dp)),
+    ) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Freeride", style = MaterialTheme.typography.titleLarge)
+                Spacer(Modifier.width(8.dp))
+                Text("experimentell", style = MaterialTheme.typography.labelMedium, color = LocalTrail.current.soon)
+                Spacer(Modifier.weight(1f))
+                IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Freeride beenden") }
+            }
+            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Lawinengefahr heute", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                    TextButton(onClick = { uri.openUri("https://whiterisk.ch/de/conditions") }) { Text("Bulletin") }
+                }
+                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                    Danger.entries.forEachIndexed { i, d ->
+                        SegmentedButton(
+                            selected = state.danger == d, onClick = { state.danger = d }, shape = SegmentedButtonDefaults.itemShape(i, Danger.entries.size),
+                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.tertiary, activeContentColor = MaterialTheme.colorScheme.onTertiary),
+                            icon = {},
+                        ) { Text(if (d == Danger.HIGH) "4+" else "${d.level}") }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Start: " + (state.startName.takeIf { !state.startX.isNaN() } ?: "tippe auf einen Lift oder die Karte"),
+                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    )
+                    if (canUseMe) TextButton(onClick = onMyPosition) { Text("Mein Standort") }
+                }
+                Text(
+                    "Ziel: " + (goalName ?: "tippe auf eine Station oder Piste weiter unten"),
+                    style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                )
+                when {
+                    state.danger == null -> Text("Wähle die Stufe aus dem Lawinenbulletin von heute.", style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon)
+                    busy -> Text("Suche eine Linie …", style = MaterialTheme.typography.bodyMedium)
+                    result is FreerideResult.Line -> {
+                        Text(
+                            "${km(result.length / 1000.0)}, ${result.drop.roundToInt()} m abwärts, ca. ${result.minutes} Min",
+                            style = MaterialTheme.typography.titleSmall.merge(Tabular),
+                        )
+                        Text(
+                            "Steilste Stelle ${result.maxSlope}°" +
+                                (if (result.over30 >= 10) ", ${result.over30.roundToInt()} m über 30°" else "") +
+                                (if (result.forest >= 0.1f) ", ${(result.forest * 100).roundToInt()} % im Wald" else ""),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text("Nur mit LVS, Schaufel und Sonde. Gelände und Schnee vor Ort prüfen.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    result is FreerideResult.None -> Text(result.why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                }
+                SlopeLegend(c)
+                Text(
+                    "Gelände © swisstopo, Schutzgebiete © BAFU, Pro Natura", style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+    }
+}
+
+/** What the colours of the slopes mean, and the protected areas. */
+@Composable
+private fun SlopeLegend(c: MapColors) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Layers.CLASSES.forEach { (deg, rgb) ->
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.size(10.dp).background(Color(0xFF000000 or rgb.toLong()).copy(alpha = 0.75f), RoundedCornerShape(2.dp)))
+                Text(" ${deg}°", style = MaterialTheme.typography.labelMedium.merge(Tabular))
+            }
+        }
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(10.dp).border(1.5.dp, c.zone, RoundedCornerShape(2.dp)))
+            Text(" Schutzgebiet", style = MaterialTheme.typography.labelMedium)
+        }
     }
 }

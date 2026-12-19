@@ -299,7 +299,8 @@ private fun About() {
         Text("Über die App", style = MaterialTheme.typography.titleMedium)
         Text(
             "Daten aus dem Statusbericht der Aletsch Arena, beim Öffnen und alle 15 Minuten. Pisten und Lifte auf der Karte, Restaurants und ihre Öffnungszeiten: " +
-                "© OpenStreetMap-Mitwirkende (ODbL), Stationen: swisstopo. Keine offizielle App der Aletsch Arena. " +
+                "© OpenStreetMap-Mitwirkende (ODbL), Stationen und Gelände (swissALTI3D): © swisstopo, " +
+                "Schutzgebiete: © BAFU, © Pro Natura. Keine offizielle App der Aletsch Arena. " +
                 "Die Zeiten der Navi sind Schätzungen; Talbahnen und Zug nach Fahrplan.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
