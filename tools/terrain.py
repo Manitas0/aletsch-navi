@@ -18,9 +18,11 @@ from PIL import Image, ImageDraw
 TILES, PROT, BASE, OUT, OUT_PROT = sys.argv[1:6]
 PREVIEW = sys.argv[6] if len(sys.argv) > 6 else None
 
-# The map's metres (app: map/MapData.kt, Proj): x east, y south, around 46.40 N, 8.06 E.
+# The map's metres (app: map/MapData.kt, Proj): x east, y south, around 46.40 N, 8.06 E; metres of a degree on WGS84 there.
 LAT0, LON0 = 46.40, 8.06
-KX = 111320.0 * math.cos(math.radians(LAT0)); KY = 110540.0
+_P = math.radians(LAT0)
+KX = 111412.84 * math.cos(_P) - 93.5 * math.cos(3 * _P) + 0.118 * math.cos(5 * _P)
+KY = 111132.954 - 559.822 * math.cos(2 * _P) + 1.175 * math.cos(4 * _P)
 CELL = 10.0
 
 def lv95(lat, lon):

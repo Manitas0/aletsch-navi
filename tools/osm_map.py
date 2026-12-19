@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # Usage: python3 tools/osm_map.py tile1.osm [tile2.osm …] app/src/main/assets/aletsch_map.json
-# The .osm files: extracts of the OpenStreetMap API for the Aletsch Arena (bbox 46.365–46.437 N, 8.00–8.14 E).
+# The .osm files: extracts of the OpenStreetMap API that cover the box of the map (46.345–46.445 N, 7.985–8.155 E).
 """Builds the base map of the Aletsch Arena from OpenStreetMap extracts (© OpenStreetMap contributors, ODbL)."""
 import xml.etree.ElementTree as ET, json, math, sys
 

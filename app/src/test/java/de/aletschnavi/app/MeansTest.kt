@@ -1,7 +1,7 @@
 package de.aletschnavi.app
 
 import androidx.test.core.app.ApplicationProvider
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.Kind
@@ -30,7 +30,7 @@ import org.robolectric.annotation.Config
 class MeansTest {
     private val status = StatusParser.read(javaClass.getResource("/winter.html")!!.readText())
     private val snap = Snapshot(status, System.currentTimeMillis())
-    private val osm by lazy { OsmData.load(ApplicationProvider.getApplicationContext()) }
+    private val osm by lazy { SkiData.load(ApplicationProvider.getApplicationContext()) }
     private val ski = Ski(status.lifts, status.slopes, status.walks)
     private val all = Means.entries.toSet()
     private fun ui(q: Query, now: Int) = buildUi(snap, now, q, osm)
@@ -77,8 +77,11 @@ class MeansTest {
     }
 
     @Test fun whatElseWouldDoIsTheFewestAndFastest() {
-        // Without runs, from Riederalp to Bettmeralp: the runs alone do it, faster than the train or the long walk.
-        assertEquals(setOf(Means.SKI), Planner(ski, Options(means = emptySet())).needs(listOf(listOf("RA"), listOf("BA")), 660))
+        // Without runs, from Riederalp to Bettmeralp. That day the runs from the Blausee were closed down to Scheene Bodu,
+        // the middle station of the chairlift: the runs alone do not do it, the train is faster than the walk (61 min).
+        assertEquals(setOf(Means.TRAIN), Planner(ski, Options(means = emptySet())).needs(listOf(listOf("RA"), listOf("BA")), 660))
+        // With all open, the runs alone do it, and fastest.
+        assertEquals(setOf(Means.SKI), Planner(ski.allOpen(), Options(means = emptySet())).needs(listOf(listOf("RA"), listOf("BA")), 660))
         // Nothing left out: nothing to add.
         assertNull(Planner(ski, Options(means = all)).needs(listOf(listOf("RA"), listOf("FA")), 660))
         // Closed whatever you choose, at night: nothing helps.

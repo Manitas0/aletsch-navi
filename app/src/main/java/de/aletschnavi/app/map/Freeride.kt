@@ -40,8 +40,8 @@ object Freeride {
     private const val FREE_NEAR_ENDS = 60f
     /** The goal is reached within this distance of one of its points. */
     private const val GOAL_RADIUS = 25f
-    /** A step may rise this much (momentum), no more. */
-    private const val RISE = 1.0f
+    /** A step may rise this much: a metre of momentum and half a metre for the 10 m grid of heights, no more. */
+    private const val RISE = 1.5f
     private const val SPEED_M_PER_MIN = 250f
 
     private val DC = intArrayOf(1, -1, 0, 0, 1, 1, -1, -1, 2, 2, -2, -2, 1, 1, -1, -1)

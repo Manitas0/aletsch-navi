@@ -4,7 +4,7 @@ import androidx.test.core.app.ApplicationProvider
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.FoodData
 import de.aletschnavi.app.data.OpeningHours
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.Means
@@ -36,7 +36,7 @@ import java.time.LocalDate
 class FoodTest {
     private val status = StatusParser.read(javaClass.getResource("/winter.html")!!.readText())
     private val snap = Snapshot(status, System.currentTimeMillis())
-    private val osm by lazy { OsmData.load(ApplicationProvider.getApplicationContext()) }
+    private val osm by lazy { SkiData.load(ApplicationProvider.getApplicationContext()) }
     private val foods by lazy { FoodData.load(ApplicationProvider.getApplicationContext(), Network::name) }
     private val friday = LocalDate.of(2026, 12, 18)
     private val monday = LocalDate.of(2026, 12, 21)

@@ -1,5 +1,6 @@
 package de.aletschnavi.app.nav
 
+import de.aletschnavi.app.data.SkiData
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -8,11 +9,33 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-/** A piste of OpenStreetMap: its numbers on the piste map and its line, drawn downhill. */
-data class PisteLine(val refs: List<String>, val points: List<LatLon>)
+/** A piste of OpenStreetMap: its numbers on the piste map (none on a link between pistes), its [difficulty] there, its line drawn downhill. */
+data class PisteLine(val refs: List<String>, val points: List<LatLon>, val difficulty: String = "")
 
-/** A lift of OpenStreetMap by its code on the status page, from its valley station to its top. */
-data class LiftLine(val code: String, val name: String, val from: LatLon, val to: LatLon)
+/** A lift by its code on the status page: its line through its stations, from the valley station (a middle station on the way) to the top. */
+data class LiftLine(val code: String, val name: String, val points: List<LatLon>) {
+    val from: LatLon get() = points.first()
+    val to: LatLon get() = points.last()
+
+    /** The part of the line from its station at place [a] to its station at place [b]; null if it has none there. */
+    fun between(a: String, b: String): List<LatLon>? {
+        fun at(key: String): Int? {
+            val place = Network.BY_KEY[key] ?: return null
+            val (i, d) = points.indices.map { i -> i to place.points.minOf { Geo.distance(it, points[i]) } }.minBy { it.second }
+            return i.takeIf { d < 60 }
+        }
+        val i = at(a) ?: return null
+        val j = at(b) ?: return null
+        if (i == j) return null
+        return if (i < j) points.subList(i, j + 1) else points.subList(j, i + 1).reversed()
+    }
+}
+
+/** An official winter walk (SchweizMobil). */
+data class WalkLine(val name: String, val points: List<LatLon>)
+
+/** The line of a way of the network for one choice of pistes, [refs] one for each group of a run; none for lifts, walks and the train. */
+data class WayLine(val refs: List<String>, val points: List<LatLon>)
 
 /** How the phone moves: [speed] in metres a second and [bearing] in degrees (0 = north), as the GPS gives them. */
 data class Motion(val speed: Double, val bearing: Double)
@@ -65,8 +88,9 @@ object Geo {
 
     /** Distance from [p] to the segment a–b in meters, and how far along it the nearest point lies (0..1). Flat earth around [p]. */
     fun toSegment(p: LatLon, a: LatLon, b: LatLon): Pair<Double, Double> {
-        val kx = 111_320.0 * cos(Math.toRadians(p.lat))
-        val ky = 110_540.0
+        val phi = Math.toRadians(p.lat)
+        val kx = 111_412.84 * cos(phi) - 93.5 * cos(3 * phi)
+        val ky = 111_132.954 - 559.822 * cos(2 * phi)
         val ax = (a.lon - p.lon) * kx; val ay = (a.lat - p.lat) * ky
         val bx = (b.lon - p.lon) * kx; val by = (b.lat - p.lat) * ky
         val dx = bx - ax; val dy = by - ay
@@ -76,35 +100,58 @@ object Geo {
         return sqrt(x * x + y * y) to t
     }
 
-    /** The run edges a piste number belongs to: the number itself, or its parts ("3" stands for 3a and 3b). */
-    fun edgesOf(ref: String): List<Edge> {
-        val runs = Network.EDGES.filter { it.kind == Kind.RUN }
-        val exact = runs.filter { e -> e.groups.any { ref in it } }
-        return exact.ifEmpty { runs.filter { e -> e.groups.any { g -> g.any { it.length == ref.length + 1 && it.startsWith(ref) && it.last().isLetter() } } } }
-    }
-
     /**
-     * Where the phone is: riding a lift (moving along it), on a numbered piste (within 40 m), near a place, or far away.
-     * Within 150 m of a place counts as being there. On a lift or a piste, the route goes on from where it ends.
+     * Where the phone is: riding a lift (moving along it), on a run (within 40 m of its line), near a place, or far away.
+     * Within 150 m of a station counts as being there, within 40 m of a meeting point of runs. On a lift or a run, the
+     * route goes on from where it ends.
      */
-    fun locate(p: LatLon, pistes: List<PisteLine>, lifts: Collection<LiftLine> = emptyList(), motion: Motion? = null): Where {
+    fun locate(p: LatLon, ski: SkiData, motion: Motion? = null): Where {
         val (place, d) = nearestPlace(p)
         if (d > 3000) return Where.Far(place, d / 1000)
-        if (d <= 150) return Where.AtPlace(place, d.roundToInt())
+        if (d <= if (place.hub) 40 else 150) return Where.AtPlace(place, d.roundToInt())
         var piste: PisteLine? = null
         var pisteDist = Double.MAX_VALUE
-        for (line in pistes) for ((a, b) in line.points.zipWithNext()) {
+        for (line in ski.pistes) for ((a, b) in line.points.zipWithNext()) {
             val dist = toSegment(p, a, b).first
             if (dist < pisteDist) { pisteDist = dist; piste = line }
         }
-        onLift(p, lifts, motion, pisteDist)?.let { return it }
-        if (piste != null && pisteDist < 40) {
-            for (ref in piste.refs) {
-                val edge = edgesOf(ref).minByOrNull { detour(p, it) } ?: continue
-                return Where.OnPiste(ref, edge, remaining(p, edge), pisteDist.roundToInt())
-            }
-        }
+        onLift(p, ski.lifts.values, motion, pisteDist)?.let { return it }
+        if (pisteDist < 40) onRun(p, ski, motion, piste)?.let { return it }
         return Where.AtPlace(place, d.roundToInt())
+    }
+
+    /** Where [p] lies on [line]: metres off it, metres along it to there, its whole length, and its direction there. */
+    private class OnLine(val off: Double, val along: Double, val length: Double, val bearing: Double)
+
+    private fun onLine(p: LatLon, line: List<LatLon>): OnLine {
+        var best = OnLine(Double.MAX_VALUE, 0.0, 0.0, 0.0)
+        var walked = 0.0
+        for ((a, b) in line.zipWithNext()) {
+            val seg = distance(a, b)
+            val (off, t) = toSegment(p, a, b)
+            if (off < best.off) best = OnLine(off, walked + t * seg, 0.0, bearing(a, b))
+            walked += seg
+        }
+        return OnLine(best.off, best.along, walked, best.bearing)
+    }
+
+    /**
+     * On a run: the line of a run within 40 m, going your way if you move; of runs that share the place, the one that ends
+     * first, since the others go on from there. Its number is that of the piste under you, if it is one of the run's.
+     */
+    private fun onRun(p: LatLon, ski: SkiData, m: Motion?, piste: PisteLine?): Where.OnPiste? {
+        val moving = m != null && m.speed >= 1.5
+        val found = Network.EDGES.filter { it.kind == Kind.RUN }.flatMap { e ->
+            ski.ways[e.key].orEmpty().map { v -> Triple(e, v, onLine(p, v.points)) }
+        }.filter { (_, _, o) -> o.off <= 40 && (!moving || angle(m!!.bearing, o.bearing) <= 70) }
+        val best = found.minWithOrNull(compareBy<Triple<Edge, WayLine, OnLine>> { (it.third.off / 10).roundToInt() }.thenBy { it.third.length - it.third.along })
+            ?: return null
+        val (e, v, o) = best
+        val refs = e.groups.flatten()
+        val ref = piste?.refs?.firstOrNull { it in refs } ?: piste?.refs?.firstOrNull { r -> refs.any { it.startsWith(r) } }?.let { r -> refs.first { it.startsWith(r) } }
+            ?: v.refs.firstOrNull() ?: refs.first()
+        val share = if (o.length == 0.0) 0.0 else (o.length - o.along) / o.length
+        return Where.OnPiste(ref, e, (share * e.min).roundToInt().coerceAtLeast(1), o.off.roundToInt())
     }
 
     /**
@@ -117,9 +164,11 @@ object Geo {
         var best: Where.OnLift? = null
         var bestDist = Double.MAX_VALUE
         for (l in lifts) {
-            val (dist, t) = toSegment(p, l.from, l.to)
+            val o = onLine(p, l.points)
+            val dist = o.off
+            val t = if (o.length == 0.0) 0.0 else o.along / o.length
             if (dist > 35 || t < 0.03 || t > 0.97 || dist >= bestDist) continue
-            val turn = angle(m.bearing, bearing(l.from, l.to))
+            val turn = angle(m.bearing, o.bearing)
             val up = turn <= 35
             val down = turn >= 145 && dist <= 15 && pisteDist > 25
             if (!up && !down) continue
@@ -144,22 +193,4 @@ object Geo {
 
     /** The point of place [key] nearest to [p]. */
     private fun near(p: LatLon, key: String): LatLon = Network.BY_KEY.getValue(key).points.minBy { distance(p, it) }
-
-    /** How far [p] lies off the straight way from the start of [e] to its end, in metres: 0 on the way. */
-    private fun detour(p: LatLon, e: Edge): Double {
-        val a = near(p, e.a)
-        val b = near(p, e.b)
-        return distance(p, a) + distance(p, b) - distance(a, b)
-    }
-
-    /**
-     * Minutes left on run [e] from [p], by the share of the way still ahead (straight lines to its start and its end),
-     * so that a run drawn in several pieces counts as one.
-     */
-    private fun remaining(p: LatLon, e: Edge): Int {
-        val ahead = distance(p, near(p, e.b))
-        val behind = distance(p, near(p, e.a))
-        val share = if (ahead + behind == 0.0) 0.0 else ahead / (ahead + behind)
-        return (share * e.min).roundToInt().coerceAtLeast(1)
-    }
 }

@@ -1,7 +1,7 @@
 package de.aletschnavi.app
 
 import androidx.test.core.app.ApplicationProvider
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.Geo
@@ -30,8 +30,8 @@ class NavigationTest {
     private val html = javaClass.getResource("/winter.html")!!.readText()
     private val status = StatusParser.read(html)
     private val snap = Snapshot(status, System.currentTimeMillis())
-    private val osm by lazy { OsmData.load(ApplicationProvider.getApplicationContext()) }
-    private fun locate(p: LatLon, m: Motion? = null) = Geo.locate(p, osm.pistes, osm.lifts.values, m)
+    private val osm by lazy { SkiData.load(ApplicationProvider.getApplicationContext()) }
+    private fun locate(p: LatLon, m: Motion? = null) = Geo.locate(p, osm, m)
 
     private val midM = LatLon(46.40131, 8.07075)   // halfway up lift M, Bettmeralp – Bettmerhorn, which runs at 26°
     private val midH3 = LatLon(46.37882, 8.06756)  // halfway along the cable car H3, Betten Talstation – Bettmeralp, at 318.6°
@@ -66,10 +66,19 @@ class NavigationTest {
 
     /** The time left counts the whole run, not the piece of it that OpenStreetMap drew: high up more than low down. */
     @Test fun timeLeftOnAPisteFollowsTheWholeRun() {
-        val high = locate(LatLon(46.40756, 8.07828)) as Where.OnPiste
+        // On the Derby (56), 180 m below the Hohbalm where it begins, and near its end.
+        val high = locate(LatLon(46.40610, 8.07718)) as Where.OnPiste
         val low = locate(LatLon(46.39951, 8.07401)) as Where.OnPiste
         assertTrue("${high.minutesLeft} > ${low.minutesLeft}", high.minutesLeft > low.minutesLeft)
         assertTrue(high.minutesLeft <= high.edge.min)
+        assertEquals("56", high.ref)
+        assertEquals("HB" to "BA", high.edge.a to high.edge.b)
+    }
+
+    @Test fun atAMeetingPointOfRunsOnlyRightThere() {
+        // The Hohbalm, where the runs from the Bettmerhorn part: there within 40 m, else on the run.
+        assertEquals("HB", (locate(LatLon(46.40756, 8.07828)) as Where.AtPlace).place.key)
+        assertTrue(locate(LatLon(46.40610, 8.07718)) is Where.OnPiste)
     }
 
     @Test fun nearAStationAndFarAway() {

@@ -299,9 +299,11 @@ private fun About() {
         Text("Über die App", style = MaterialTheme.typography.titleMedium)
         Text(
             "Daten aus dem Statusbericht der Aletsch Arena, beim Öffnen und alle 15 Minuten. Pisten und Lifte auf der Karte, Restaurants und ihre Öffnungszeiten: " +
-                "© OpenStreetMap-Mitwirkende (ODbL), Stationen und Gelände (swissALTI3D): © swisstopo, " +
+                "© OpenStreetMap-Mitwirkende (ODbL), Pistennummern abgeglichen mit dem Pistenplan der Aletsch Arena. " +
+                "Stationen und Seilbahnen: BAV, swisstopo (swissTLM3D). Gelände (swissALTI3D): © swisstopo. " +
+                "Winterwanderwege: ASTRA (SchweizMobil). Zug: Fahrplan 2026/27 der Matterhorn Gotthard Bahn (opentransportdata.swiss). " +
                 "Schutzgebiete: © BAFU, © Pro Natura. Keine offizielle App der Aletsch Arena. " +
-                "Die Zeiten der Navi sind Schätzungen; Talbahnen und Zug nach Fahrplan.",
+                "Die Zeiten der Navi sind Schätzungen aus der Länge der Pisten und Wege; Zug nach Fahrplan.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(

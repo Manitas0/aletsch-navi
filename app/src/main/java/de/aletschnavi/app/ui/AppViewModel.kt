@@ -10,7 +10,7 @@ import androidx.lifecycle.viewModelScope
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.FoodData
 import de.aletschnavi.app.data.OpeningHours
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.map.BaseMap
 import de.aletschnavi.app.map.Terrain
 import de.aletschnavi.app.map.Zone
@@ -138,15 +138,15 @@ interface UiActions {
 @OptIn(ExperimentalCoroutinesApi::class)
 class AppViewModel(app: Application) : AndroidViewModel(app), UiActions {
     private val repo = StatusRepository(app)
-    private val osm by lazy { OsmData.load(app) }
+    private val ski by lazy { SkiData.load(app) }
     private val foods by lazy { FoodData.load(app, Network::name) }
 
     /** The ground of the map and the lines of runs and lifts, read once in the background. */
     val mapAssets: StateFlow<MapAssets?> = flow {
         val base = BaseMap.load(app)
-        emit(MapAssets(base, osm))
+        emit(MapAssets(base, ski))
         // The terrain takes a moment longer: the map shows first, the relief and freeride come after.
-        emit(MapAssets.of(base, osm, Terrain.load(app), Zone.load(app)))
+        emit(MapAssets.of(base, ski, Terrain.load(app), Zone.load(app)))
     }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, null)
@@ -206,7 +206,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app), UiActions {
         val age = gps.fix?.let { System.currentTimeMillis() - it.time }
         val fix = gps.fix?.takeIf { age!! < FIX_MAX_AGE }
         return buildUi(
-            snap = load.snap, now = now, q = q, osm = osm, loading = load.loading, error = load.error,
+            snap = load.snap, now = now, q = q, lines = ski, loading = load.loading, error = load.error,
             gps = gps.allowed, precise = gps.precise, locationOn = gps.on,
             here = fix?.let { LatLon(it.latitude, it.longitude) }, accuracy = fix?.accuracy,
             motion = fix?.takeIf { it.hasSpeed() && it.hasBearing() }?.let { Motion(it.speed.toDouble(), it.bearing.toDouble()) },
@@ -306,7 +306,7 @@ private fun walk(meters: Double): Int = (meters / 70.0).roundToInt()
  * Pure, so tests can feed it any position and hour.
  */
 fun buildUi(
-    snap: Snapshot?, now: Int, q: Query, osm: OsmData,
+    snap: Snapshot?, now: Int, q: Query, lines: SkiData,
     loading: Boolean = false, error: String? = null,
     gps: Boolean = false, precise: Boolean = true, locationOn: Boolean = true,
     here: LatLon? = null, accuracy: Float? = null, motion: Motion? = null, stale: Boolean = false,
@@ -319,7 +319,7 @@ fun buildUi(
     val departAt = q.departAt?.takeIf { it > now }
     val leave = departAt ?: now
     val rough = accuracy != null && accuracy > ROUGH_METERS
-    val where = if (here != null && !rough) Geo.locate(here, osm.pistes, osm.lifts.values, motion) else null
+    val where = if (here != null && !rough) Geo.locate(here, lines, motion) else null
     // The start: chosen, or from GPS (near a place: walk there; on a piste or a lift: go on from where it ends).
     var startKey: String? = null
     var startAt = leave
@@ -358,7 +358,8 @@ fun buildUi(
     }
     val status = snap?.status
     val ski = status?.let { Ski(it.lifts, it.slopes, it.walks) }
-    val planner = ski?.let { Planner(it, Options(q.pace.factor, q.levels, q.means)) }
+    val sunday = day.dayOfWeek == java.time.DayOfWeek.SUNDAY
+    val planner = ski?.let { Planner(it, Options(q.pace.factor, q.levels, q.means, sunday)) }
     // At a place to eat on the way, the walk there and back belongs to the stop; at the goal, the walk there comes last.
     val viaWalk = viaSpot?.food?.let { viaSpot.walk } ?: 0
     val minStay = 2 * viaWalk
@@ -370,7 +371,7 @@ fun buildUi(
     fun approachTo(p: Plan?): Approach? {
         if (here == null || q.start != null || where !is Where.AtPlace || p !is Plan.Route || p.steps.isEmpty()) return null
         val first = p.steps.first()
-        val target = (if (first.edge.kind == Kind.LIFT) first.lift?.id?.let { osm.lifts[it]?.from } else null)
+        val target = (if (first.edge.kind == Kind.LIFT) first.lift?.id?.let { lines.lifts[it]?.from } else null)
             ?: Network.BY_KEY.getValue(first.edge.a).points.minBy { Geo.distance(here, it) }
         val m = Geo.distance(here, target)
         val what = if (first.edge.kind == Kind.LIFT) "Zur Talstation ${first.lift?.id ?: ""}".trim() else "Zum Start in ${Network.name(first.edge.a)}"
@@ -423,7 +424,7 @@ fun buildUi(
         val stops = stopsFrom(startKey!!)
         planner.needs(stops, startAt, listOf(stay))?.let { add ->
             needs = add
-            altArrival = Planner(ski, Options(q.pace.factor, q.levels, q.means + add)).legs(stops, startAt, listOf(stay))?.end?.plus(goalWalk)
+            altArrival = Planner(ski, Options(q.pace.factor, q.levels, q.means + add, sunday)).legs(stops, startAt, listOf(stay))?.end?.plus(goalWalk)
         }
     }
     val arrival = (plan as? Plan.Route)?.let { it.end + goalWalk }

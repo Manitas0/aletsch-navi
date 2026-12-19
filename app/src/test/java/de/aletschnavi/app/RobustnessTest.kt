@@ -1,7 +1,7 @@
 package de.aletschnavi.app
 
 import androidx.test.core.app.ApplicationProvider
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.LatLon
@@ -28,7 +28,7 @@ import kotlin.random.Random
 class RobustnessTest {
     private val status = StatusParser.read(javaClass.getResource("/winter.html")!!.readText())
     private val snap = Snapshot(status, System.currentTimeMillis())
-    private val osm by lazy { OsmData.load(ApplicationProvider.getApplicationContext()) }
+    private val osm by lazy { SkiData.load(ApplicationProvider.getApplicationContext()) }
 
     @Test fun anyPositionAnyTime() {
         val pts = Network.PLACES.flatMap { it.points }

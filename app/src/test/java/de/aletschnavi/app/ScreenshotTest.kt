@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.aletschnavi.app.data.FoodData
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.data.Snapshot
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.LatLon
@@ -70,7 +70,7 @@ class ScreenshotTest {
     // Loaded today at 9:58, so that no notice of an old report shows (but in the test of that notice).
     private val fetched = ZonedDateTime.now(AppViewModel.ZURICH).withHour(9).withMinute(58).toInstant().toEpochMilli()
     private val snap = Snapshot(StatusParser.read(html), fetched)
-    private val osm by lazy { OsmData.load(ApplicationProvider.getApplicationContext()) }
+    private val osm by lazy { SkiData.load(ApplicationProvider.getApplicationContext()) }
 
     private object NoActions : UiActions {
         override fun refresh() {}
@@ -99,7 +99,7 @@ class ScreenshotTest {
 
     private val mapAssets by lazy {
         val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
-        MapAssets.of(BaseMap.load(ctx), OsmData.load(ctx), Terrain.load(ctx), Zone.load(ctx))
+        MapAssets.of(BaseMap.load(ctx), SkiData.load(ctx), Terrain.load(ctx), Zone.load(ctx))
     }
 
     /** The map alone, looking at [lat], [lon] with [dpPerM] dp a metre, maybe with a card of what was tapped. */
@@ -135,12 +135,12 @@ class ScreenshotTest {
 
     /** At level 3 the same way is too steep: the reason instead of a line. */
     @Test fun freerideTooSteep() {
-        val bh = Network.BY_KEY.getValue("BH").points.first()
+        val mf = Network.BY_KEY.getValue("MF").points.first()
         mapShot(
-            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f, dark = true,
+            "28_freeride_too_steep", ui(Query(), now = 630), lat = 46.3880, lon = 8.0390, dpPerM = 0.16f, dark = true,
             state = { d ->
-                MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.CONSIDERABLE,
-                    startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", goal = "S:BA")
+                MapState(Proj.x(8.0390), Proj.y(46.3880), 0.16f * d, freeride = true, danger = Danger.CONSIDERABLE,
+                    startX = Proj.x(mf), startY = Proj.y(mf), startName = "Bergstation Lift E", goal = "S:RA")
             },
             waitFor = "zu steil",
         )
@@ -158,10 +158,22 @@ class ScreenshotTest {
         lat = 46.3935, lon = 8.0655, dpPerM = 0.42f,
     )
 
+    /** At 16:10 the gondola has stopped: on skis from the Bettmerhorn down to Bettmeralp, on the exact line of the open pistes. */
+    @Test fun mapRouteOnRuns() = mapShot(
+        "29_map_route_runs", ui(Query(start = "BH", goal = "BA"), now = 970, means = DEFAULT_MEANS),
+        lat = 46.4010, lon = 8.0720, dpPerM = 0.16f,
+    )
+
+    /** The Blausee: the stations of the chairlift and the gondola, where the pistes meet, and the winter walks. */
+    @Test fun mapBlausee() = mapShot(
+        "30_map_blausee", ui(Query(start = "MF", goal = "BA"), now = 630, means = DEFAULT_MEANS),
+        lat = 46.3900, lon = 8.0490, dpPerM = 0.5f,
+    )
+
     /** A lift tapped, in the dark. */
     @Test fun mapLiftTapped() {
         val u = ui(Query(), now = 630)
-        val m = Live.lifts(mapAssets.osm, u.snapshot!!.status, 630).first { it.code == "M" }
+        val m = Live.lifts(mapAssets.ski, u.snapshot!!.status, 630).first { it.code == "M" }
         mapShot("25_map_lift_dark", u, lat = 46.4000, lon = 8.0700, dpPerM = 0.16f, pick = Pick.OfLift(m), dark = true)
     }
 

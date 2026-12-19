@@ -22,7 +22,8 @@ enum class Means(val label: String, val short: String) {
  * How the route is planned: [pace] stretches runs and walks (1.5 gemütlich, 0.75 zügig), [levels] limits the slopes,
  * [means] what it may use besides the lifts.
  */
-data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL, val means: Set<Means> = Means.entries.toSet())
+/** [sunday]: the trains run by the Sunday timetable. */
+data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL, val means: Set<Means> = Means.entries.toSet(), val sunday: Boolean = false)
 
 /** What the planner knows: the state of lifts, slopes and walks. */
 data class Ski(val lifts: List<Lift>, val slopes: List<Slope>, val walks: List<Walk>) {
@@ -30,8 +31,8 @@ data class Ski(val lifts: List<Lift>, val slopes: List<Slope>, val walks: List<W
     fun allOpen() = Ski(lifts.map { it.copy(open = true) }, slopes.map { it.copy(open = true) }, walks.map { it.copy(open = true) })
 }
 
-/** You can take [edge] at minute [dep] (after waiting, if it opens later); it closes at [close]. */
-data class Go(val dep: Int, val close: Int?, val lift: Lift? = null, val slopes: List<List<Slope>> = emptyList())
+/** You can take [edge] at minute [dep] (after waiting, if it opens later); it closes at [close]; a train takes [ride] minutes by its timetable. */
+data class Go(val dep: Int, val close: Int?, val lift: Lift? = null, val slopes: List<List<Slope>> = emptyList(), val ride: Int? = null)
 
 /** A step of a route: there at [ready], leaving at [dep], arriving at [arr]. */
 data class Step(val edge: Edge, val ready: Int, val dep: Int, val arr: Int, val close: Int?, val lift: Lift?, val slopes: List<List<Slope>>) {
@@ -66,7 +67,7 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
         if (!uses(e.kind)) return null
         fun win(open: Int, close: Int) = if (t < close) Go(maxOf(t, open), close) else null
         return when (e.kind) {
-            Kind.TRAIN -> win(Network.TRAIN_HOURS.first, Network.TRAIN_HOURS.last)
+            Kind.TRAIN -> Network.train(e.a, e.b, t, opts.sunday)?.let { (dep, arr) -> Go(dep, Network.lastTrain(e.a, e.b, opts.sunday), ride = arr - dep) }
             Kind.WALK -> {
                 val start = norm(Network.WALKS[e.walk])
                 if (ski.walks.any { it.open && norm(it.name).startsWith(start) }) win(Network.WALK_HOURS.first, Network.WALK_HOURS.last) else null
@@ -109,7 +110,7 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
             }
             for (e in Network.OUT[node].orEmpty()) {
                 val go = take(e, t) ?: continue
-                val arr = go.dep + duration(e)
+                val arr = go.dep + (go.ride ?: duration(e))
                 val old = best[e.b]
                 if (old == null || arr < old) {
                     best[e.b] = arr
@@ -177,7 +178,7 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
                 var shut = false
                 if (go == null) { go = all.take(e, t); shut = true }
                 if (go == null) continue
-                val v = (c + if (shut) 1 else 0) to (go.dep + duration(e))
+                val v = (c + if (shut) 1 else 0) to (go.dep + (go.ride ?: duration(e)))
                 val old = best[e.b]
                 if (old == null || order.compare(v, old) < 0) { best[e.b] = v; prev[e.b] = e to shut; queue.add(e.b) }
             }

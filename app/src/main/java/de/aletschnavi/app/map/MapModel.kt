@@ -2,26 +2,41 @@ package de.aletschnavi.app.map
 
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.Lift
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
 import de.aletschnavi.app.data.Slope
 import de.aletschnavi.app.data.Status
+import de.aletschnavi.app.nav.Geo
 import de.aletschnavi.app.nav.Kind
 import de.aletschnavi.app.nav.LatLon
-import de.aletschnavi.app.nav.LiftLine
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Place
 import de.aletschnavi.app.nav.Plan
 import de.aletschnavi.app.nav.Step
 import kotlin.math.hypot
-import kotlin.math.max
 
-/** A run on the map: the line of OpenStreetMap and what the report says of it; [known] is false without a report. */
+/**
+ * A run on the map: the line of OpenStreetMap and what the report says of it; [known] is false without a report.
+ * [ref] is empty on a link between pistes, which takes its state from the pistes it joins.
+ */
 class MapPiste(val ref: String, val xy: FloatArray, val slopes: List<Slope>, val level: String?, val open: Boolean, val known: Boolean) {
     val name: String? get() = slopes.firstOrNull { it.id == ref }?.name ?: slopes.firstOrNull()?.name
 }
 
-/** A lift on the map, from its valley station ([ax], [ay]) to the top ([bx], [by]); [open] now, by the report. */
-class MapLift(val code: String, val name: String, val ax: Float, val ay: Float, val bx: Float, val by: Float, val lift: Lift?, val open: Boolean)
+/**
+ * A lift on the map along its line [xy], from the valley station ([ax], [ay]) to the top ([bx], [by]), with the indices of
+ * its [stations] in the line (a middle station in between); [open] now, by the report.
+ */
+class MapLift(val code: String, val name: String, val xy: FloatArray, val lift: Lift?, val open: Boolean, val stations: IntArray = intArrayOf(0, xy.size / 2 - 1)) {
+    val ax: Float get() = xy[0]
+    val ay: Float get() = xy[1]
+    val bx: Float get() = xy[xy.size - 2]
+    val by: Float get() = xy[xy.size - 1]
+
+    /** The longest stretch between two stations, where its code goes: on the line, not on a middle station. */
+    fun longestSection(): FloatArray = stations.toList().zipWithNext().map { (i, j) -> xy.copyOfRange(2 * i, 2 * j + 2) }
+        .maxByOrNull { sec -> (0 until sec.size / 2 - 1).sumOf { k -> Math.hypot((sec[2 * k + 2] - sec[2 * k]).toDouble(), (sec[2 * k + 3] - sec[2 * k + 1]).toDouble()) } }
+        ?: xy
+}
 
 /** A piece of the route on the map; the winter walks [dashed]. */
 class RouteLine(val xy: FloatArray, val dashed: Boolean = false)
@@ -35,6 +50,9 @@ sealed interface Pick {
     data object OfMe : Pick
 }
 
+/** The points of a line in the metres of the map. */
+fun xyOf(points: List<LatLon>): FloatArray = FloatArray(points.size * 2).also { a -> points.forEachIndexed { i, q -> a[2 * i] = Proj.x(q); a[2 * i + 1] = Proj.y(q) } }
+
 /** The live layer: runs and lifts with the state of the report, the route, and what lies under a finger. */
 object Live {
     /** The slopes of the report for a run of OpenStreetMap: the same number, else its parts ("12" for 12a and 12b). */
@@ -45,24 +63,45 @@ object Live {
         return slopes.filter { it.id.takeWhile { c -> c.isDigit() } == base }
     }
 
-    fun pistes(osm: OsmData, status: Status?): List<MapPiste> = osm.pistes.map { p ->
-        val xy = FloatArray(p.points.size * 2).also { a -> p.points.forEachIndexed { i, q -> a[2 * i] = Proj.x(q); a[2 * i + 1] = Proj.y(q) } }
-        val found = if (status == null) emptyList() else p.refs.flatMap { slopesFor(it, status.slopes) }.distinct()
-        val level = found.groupingBy { it.level }.eachCount().maxByOrNull { it.value }?.key
-        MapPiste(p.refs.first(), xy, found, level, status == null || found.any { it.open }, status != null && found.isNotEmpty())
+    /** The level of a piece with no number, by its difficulty in OpenStreetMap. */
+    private fun levelOf(difficulty: String): String? = when (difficulty) {
+        "novice", "easy" -> "blau"
+        "intermediate" -> "rot"
+        "advanced", "expert" -> "schwarz"
+        "freeride" -> "Skiroute"
+        else -> null
     }
 
-    /** Lifts this extract of OpenStreetMap lacks, from station to station. */
-    val EXTRA: Map<String, LiftLine> = mapOf(
-        "A1" to LiftLine("A1", "Mörel – Ried-Mörel", LatLon(46.35675, 8.04586), LatLon(46.36020, 8.03462)),
-        "Q" to LiftLine("Q", "Schräglift Alpmatten", LatLon(46.38908, 8.06341), LatLon(46.39006, 8.06286)),
-    )
+    /**
+     * All pistes with the state of the report. A link between pistes is open where a piste it joins is open (through
+     * other links too), so that the open way down reads as one line.
+     */
+    fun pistes(ski: SkiData, status: Status?): List<MapPiste> {
+        val base = ski.pistes.map { p ->
+            val found = if (status == null) emptyList() else p.refs.flatMap { slopesFor(it, status.slopes) }.distinct()
+            val level = found.groupingBy { it.level }.eachCount().maxByOrNull { it.value }?.key ?: levelOf(p.difficulty)
+            Triple(p, found, level)
+        }
+        val open = BooleanArray(base.size) { i -> status == null || base[i].second.any { it.open } }
+        if (status != null) {
+            val links = base.indices.filter { base[it].first.refs.isEmpty() }
+            repeat(3) { for (i in links) if (!open[i]) open[i] = ski.joins[i].any { open[it] } }
+        }
+        // A link of no difficulty takes the level of the pistes it joins.
+        val levels = base.map { it.third }.toMutableList()
+        repeat(2) { for (i in levels.indices) if (levels[i] == null) levels[i] = ski.joins[i].toList().mapNotNull { levels[it] }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key }
+        return base.mapIndexed { i, (p, found, _) ->
+            MapPiste(p.refs.firstOrNull() ?: "", xyOf(p.points), found, levels[i], open[i], status != null && found.isNotEmpty())
+        }
+    }
 
-    fun liftLine(osm: OsmData, code: String?): LiftLine? = code?.let { osm.lifts[it] ?: EXTRA[it] }
-
-    fun lifts(osm: OsmData, status: Status?, now: Int): List<MapLift> = (osm.lifts.values + EXTRA.values.filter { it.code !in osm.lifts }).map { l ->
+    fun lifts(ski: SkiData, status: Status?, now: Int): List<MapLift> = ski.lifts.values.map { l ->
         val lift = status?.lifts?.firstOrNull { it.id == l.code }
-        MapLift(l.code, lift?.name ?: l.name, Proj.x(l.from), Proj.y(l.from), Proj.x(l.to), Proj.y(l.to), lift, status == null || lift?.openAt(now) == true)
+        val middle = l.points.indices.filter { i ->
+            i > 0 && i < l.points.lastIndex && Network.PLACES.any { p -> !p.hub && p.points.any { Geo.distance(it, l.points[i]) < 25 } }
+        }
+        MapLift(l.code, lift?.name ?: l.name, xyOf(l.points), lift, status == null || lift?.openAt(now) == true,
+            (listOf(0) + middle.take(1) + listOf(l.points.lastIndex)).toIntArray())
     }
 
     /** The point of place [key] nearest to ([x], [y]), in metres. */
@@ -76,53 +115,22 @@ object Live {
         return pa.flatMap { p -> pb.map { q -> p to q } }.minBy { (p, q) -> hypot(p.first - q.first, p.second - q.second) }
     }
 
-    /**
-     * The route as lines on the map: lifts from station to station, runs along their lines of OpenStreetMap and the
-     * train along the [rail], where these lie between the two places; the winter walks straight and dashed.
-     */
-    fun route(plan: Plan.Route, osm: OsmData, pistes: List<MapPiste>, rail: List<FloatArray> = emptyList()): List<RouteLine> =
-        plan.steps.flatMap { step(it, osm, pistes, rail) }
-
-    private fun step(s: Step, osm: OsmData, pistes: List<MapPiste>, rail: List<FloatArray>): List<RouteLine> {
+    /** The line of step [s]: a run along its open pistes, a lift through its stations, a walk along the winter walk, the train along the railway. */
+    fun line(s: Step, ski: SkiData): FloatArray {
+        val open = s.slopes.map { g -> g.map { it.id } }
+        ski.line(s.edge, open, s.lift?.id ?: s.edge.groups.first().firstOrNull { it in ski.lifts }.takeIf { s.edge.kind == Kind.LIFT })?.let { return xyOf(it) }
         val (a, b) = ends(s.edge.a, s.edge.b)
-        val straight = listOf(RouteLine(floatArrayOf(a.first, a.second, b.first, b.second), dashed = s.edge.kind == Kind.WALK))
-        val span = hypot(a.first - b.first, a.second - b.second)
-        // A point belongs to this way if it lies in an ellipse round the two places.
-        fun detour(x: Float, y: Float): Float {
-            val p = near(s.edge.a, x, y)
-            val q = near(s.edge.b, x, y)
-            return hypot(x - p.first, y - p.second) + hypot(x - q.first, y - q.second) - hypot(p.first - q.first, p.second - q.second)
-        }
-        return when (s.edge.kind) {
-            Kind.LIFT -> {
-                val l = liftLine(osm, s.lift?.id ?: s.edge.groups.flatten().firstOrNull()) ?: return straight
-                listOf(RouteLine(floatArrayOf(Proj.x(l.from), Proj.y(l.from), Proj.x(l.to), Proj.y(l.to))))
-            }
-            Kind.RUN -> {
-                val ids = s.slopes.flatten().map { it.id }.ifEmpty { s.edge.groups.flatten() }.toSet()
-                val bases = ids.map { it.takeWhile { c -> c.isDigit() } }.toSet()
-                val tol = max(250f, 0.6f * span)
-                pistes.filter { p -> p.ref in ids || p.ref.takeWhile { it.isDigit() } in bases }
-                    .filter { p -> (p.xy.indices step 2).all { i -> detour(p.xy[i], p.xy[i + 1]) <= tol } }
-                    .map { RouteLine(it.xy) }
-                    .ifEmpty { straight }
-            }
-            Kind.TRAIN -> {
-                // The pieces of the railway between the two stations, along the valley.
-                val tol = 150f + 0.08f * span
-                rail.flatMap { r ->
-                    (0 until r.size / 2 - 1).filter { i -> detour(r[2 * i], r[2 * i + 1]) <= tol && detour(r[2 * i + 2], r[2 * i + 3]) <= tol }
-                        .map { i -> RouteLine(floatArrayOf(r[2 * i], r[2 * i + 1], r[2 * i + 2], r[2 * i + 3])) }
-                }.ifEmpty { straight }
-            }
-            Kind.WALK -> straight
-        }
+        return floatArrayOf(a.first, a.second, b.first, b.second)
     }
 
+    /** The route as lines on the map, exact along pistes, lifts, winter walks and the railway; the winter walks dashed. */
+    fun route(plan: Plan.Route, ski: SkiData): List<RouteLine> = plan.steps.map { RouteLine(line(it, ski), dashed = it.edge.kind == Kind.WALK) }
+
     /** The stops of the route on the map, by their place: where each step begins, and the goal. */
-    fun stops(plan: Plan.Route): List<Pair<String, Pair<Float, Float>>> =
-        plan.steps.map { it.edge.a to ends(it.edge.a, it.edge.b).first } +
-            listOfNotNull(plan.steps.lastOrNull()?.let { it.edge.b to ends(it.edge.a, it.edge.b).second })
+    fun stops(plan: Plan.Route, ski: SkiData): List<Pair<String, Pair<Float, Float>>> = plan.steps.map { s ->
+        val xy = line(s, ski)
+        s.edge.a to (xy[0] to xy[1])
+    } + listOfNotNull(plan.steps.lastOrNull()?.let { s -> val xy = line(s, ski); s.edge.b to (xy[xy.size - 2] to xy[xy.size - 1]) })
 
     private fun toSegment(x: Float, y: Float, ax: Float, ay: Float, bx: Float, by: Float): Float {
         val dx = bx - ax
@@ -150,9 +158,9 @@ object Live {
         if (me != null && hypot(x - me.first, y - me.second) <= tol) return Pick.OfMe
         foods.map { it to hypot(x - Proj.x(it.lon), y - Proj.y(it.lat)) }.filter { it.second <= tol }.minByOrNull { it.second }
             ?.let { return Pick.OfFood(it.first) }
-        Network.PLACES.map { p -> p to p.points.minOf { q -> hypot(x - Proj.x(q), y - Proj.y(q)) } }.filter { it.second <= tol }
+        Network.PLACES.filter { !it.hub }.map { p -> p to p.points.minOf { q -> hypot(x - Proj.x(q), y - Proj.y(q)) } }.filter { it.second <= tol }
             .minByOrNull { it.second }?.let { return Pick.OfPlace(it.first) }
-        val lift = lifts.map { it to toSegment(x, y, it.ax, it.ay, it.bx, it.by) }.minByOrNull { it.second }
+        val lift = lifts.map { it to toLine(x, y, it.xy) }.minByOrNull { it.second }
         val piste = pistes.map { it to toLine(x, y, it.xy) }.minByOrNull { it.second }
         return when {
             lift != null && lift.second <= tol && (piste == null || lift.second <= piste.second) -> Pick.OfLift(lift.first)

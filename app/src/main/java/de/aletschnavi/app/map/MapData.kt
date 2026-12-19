@@ -6,12 +6,16 @@ import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.cos
 
-/** Metres around the middle of the ski area, as the screen counts: x to the east, y to the south. */
+/**
+ * Metres around the middle of the ski area, as the screen counts: x to the east, y to the south. The metres of a degree are
+ * those of the WGS84 ellipsoid at [LAT0] (76'906 m of longitude, 111'159 m of latitude), true to 0.1 % over the whole map.
+ */
 object Proj {
     const val LAT0 = 46.40
     const val LON0 = 8.06
-    val KX = 111_320.0 * cos(Math.toRadians(LAT0))
-    const val KY = 110_540.0
+    private val PHI = Math.toRadians(LAT0)
+    val KX = 111_412.84 * cos(PHI) - 93.5 * cos(3 * PHI) + 0.118 * cos(5 * PHI)
+    val KY = 111_132.954 - 559.822 * cos(2 * PHI) + 1.175 * cos(4 * PHI)
 
     fun x(lon: Double) = ((lon - LON0) * KX).toFloat()
     fun y(lat: Double) = ((LAT0 - lat) * KY).toFloat()

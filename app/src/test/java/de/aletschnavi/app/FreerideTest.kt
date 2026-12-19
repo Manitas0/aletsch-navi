@@ -33,7 +33,7 @@ class FreerideTest {
     }
 
     @Test fun theTerrainIsTheAletschArena() {
-        assertEquals(1306, t.w)
+        assertEquals(1308, t.w)
         // Known heights within a few metres: Bettmeralp, Bettmerhorn, Eggishorn top station, Fiescheralp, Moosfluh.
         for ((lat, lon, z) in listOf(
             Triple(46.3906, 8.0628, 1951f), Triple(46.41036, 8.07714, 2647f), Triple(46.42706, 8.09343, 2869f),
@@ -90,8 +90,8 @@ class FreerideTest {
             // Away from the start and the goal: no houses, and nothing steeper than 35° within 20 m.
             val farFromEnds = hypot(x - s.first, y - s.second) > 60 && goal.all { hypot(x - it.first, y - it.second) > 60 }
             if (farFromEnds) assertTrue(!t.has(i, Terrain.BUILDING) && t.nearAt(i) <= 35)
-            // Downhill all the way, but for a metre of momentum.
-            prev?.let { p -> assertTrue("${t.z(i)} after ${t.z(p)}", t.z(i) <= t.z(p) + 1.0f) }
+            // Downhill all the way, but for a metre of momentum and half a metre of the grid.
+            prev?.let { p -> assertTrue("${t.z(i)} after ${t.z(p)}", t.z(i) <= t.z(p) + 1.5f) }
             prev = i
         }
         assertTrue(goal.any { hypot(r.xy[r.xy.size - 2] - it.first, r.xy[r.xy.size - 1] - it.second) <= 30 })
@@ -100,8 +100,12 @@ class FreerideTest {
     @Test fun stricterWhenTheDangerIsHigher() {
         val moderate = plan("MF", "RA", Danger.MODERATE) as FreerideResult.Line
         assertTrue(moderate.maxSlope <= 35)
-        val considerable = plan("BH", "BA", Danger.CONSIDERABLE)
+        val considerable = plan("MF", "RA", Danger.CONSIDERABLE)
         assertTrue("$considerable", considerable is FreerideResult.None && "35°" in considerable.why)
+        // From the Bettmerhorn at level 3 the line keeps under 30° and goes round: longer than at level 2.
+        val bh2 = plan("BH", "BA", Danger.MODERATE) as FreerideResult.Line
+        val bh3 = plan("BH", "BA", Danger.CONSIDERABLE) as FreerideResult.Line
+        assertTrue(bh3.maxSlope <= 30 && bh3.over30 == 0f && bh3.length > bh2.length)
         val high = plan("BH", "BA", Danger.HIGH)
         assertTrue(high is FreerideResult.None && "4 und 5" in high.why)
     }

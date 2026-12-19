@@ -639,7 +639,7 @@ private fun partsOf(ui: Ui, plan: Plan.Route): List<Part> {
                 listOfNotNull(waitText(s), "ca. ${span(s.arr - s.dep)}").joinToString(", "), s.slopes.mapNotNull { it.firstOrNull() },
             )
             Kind.WALK -> Part.Way(styleOf(Kind.WALK, emptyList()), AppIcons.Walk, "Winterwanderweg", listOfNotNull(waitText(s), "ca. ${span(s.arr - s.dep)}").joinToString(", "))
-            Kind.TRAIN -> Part.Way(styleOf(Kind.TRAIN, emptyList()), AppIcons.Train, "Zug", listOfNotNull(waitText(s), "ca. ${s.edge.min} Min mit Warten, Fahrplan prüfen").joinToString(", "))
+            Kind.TRAIN -> Part.Way(styleOf(Kind.TRAIN, emptyList()), AppIcons.Train, "Zug ab ${hhmm(s.dep)}", listOfNotNull(waitText(s), "${s.arr - s.dep} Min Fahrt, laut Fahrplan").joinToString(", "))
         }
         if (i == plan.steps.lastIndex) {
             // The stop on the way can be at the goal's own station: the pause comes last.

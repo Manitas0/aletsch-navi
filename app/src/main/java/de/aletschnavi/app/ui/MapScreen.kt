@@ -101,7 +101,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.aletschnavi.app.data.OsmData
+import de.aletschnavi.app.data.SkiData
+import de.aletschnavi.app.map.xyOf
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.map.BaseMap
 import de.aletschnavi.app.map.Live
@@ -127,17 +128,17 @@ import kotlin.math.min
 import kotlin.math.sin
 
 /**
- * What the map needs besides the screen state, loaded once: the ground and the lines of runs and lifts; for the relief
- * and freeride lines the terrain, and the protected areas.
+ * What the map needs besides the screen state, loaded once: the ground and the lines of runs, lifts, winter walks and of
+ * every way of the network; for the relief and freeride lines the terrain, and the protected areas.
  */
 class MapAssets(
-    val base: BaseMap, val osm: OsmData, val terrain: Terrain? = null, val zones: List<Zone> = emptyList(),
+    val base: BaseMap, val ski: SkiData, val terrain: Terrain? = null, val zones: List<Zone> = emptyList(),
     val relief: ImageBitmap? = null, val slopes: ImageBitmap? = null,
 ) {
     companion object {
         /** Everything, with the pictures of relief and slopes drawn from the terrain. */
-        fun of(base: BaseMap, osm: OsmData, terrain: Terrain?, zones: List<Zone>) =
-            MapAssets(base, osm, terrain, zones, terrain?.let { Layers.relief(it) }, terrain?.let { Layers.slopes(it) })
+        fun of(base: BaseMap, ski: SkiData, terrain: Terrain?, zones: List<Zone>) =
+            MapAssets(base, ski, terrain, zones, terrain?.let { Layers.relief(it) }, terrain?.let { Layers.slopes(it) })
     }
 }
 
@@ -181,7 +182,7 @@ private class MapColors(
     val ground: Color, val rock: Color, val forest: Color, val village: Color, val water: Color, val building: Color,
     val stream: Color, val river: Color, val street: Color, val road: Color, val rail: Color,
     val ink: Color, val soft: Color, val halo: Color, val me: Color, val route: Color, val casing: Color,
-    val zone: Color = Color(0xFFC62828),
+    val zone: Color = Color(0xFFC62828), val walk: Color = Color(0xFF8E44AD),
 )
 
 private val LightMap = MapColors(
@@ -197,7 +198,7 @@ private val DarkMap = MapColors(
     water = Color(0xFF16324A), building = Color(0xFF2F3843), stream = Color(0xFF1F3B54), river = Color(0xFF2A5375),
     street = Color(0xFF262E38), road = Color(0xFF34404C), rail = Color(0xFF8A949E),
     ink = Color(0xFFE6EBF0), soft = Color(0xFFA9B3BE), halo = Color(0xFF10161D), me = Color(0xFF2CC7D8),
-    route = Color(0xFFF5C400), casing = Color(0x80000000),
+    route = Color(0xFFF5C400), casing = Color(0x80000000), walk = Color(0xFFC39BD3),
 )
 
 /** The paths of the ground, in metres, built once. */
@@ -270,16 +271,19 @@ fun MapScreen(
     val ground = remember(map.base) { Ground(map.base) }
     val zonePath = remember(map.zones) { Path().apply { map.zones.forEach { z -> z.rings.forEach { r -> addLine(r); close() } } } }
     val status = ui.snapshot?.status
-    val pistes = remember(map.osm, status) { Live.pistes(map.osm, status) }
-    val lifts = remember(map.osm, status, ui.now) { Live.lifts(map.osm, status, ui.now) }
-    // The route: solid where it follows runs, lifts and the railway, dashed on foot.
-    val route = remember(ui.plan, pistes) {
+    val pistes = remember(map.ski, status) { Live.pistes(map.ski, status) }
+    val lifts = remember(map.ski, status, ui.now) { Live.lifts(map.ski, status, ui.now) }
+    // The official winter walks and the lifts of the ski areas around, thin under all.
+    val walks = remember(map.ski) { Path().apply { map.ski.walks.forEach { addLine(xyOf(it.points)) } } }
+    val otherLifts = remember(map.ski) { Path().apply { map.ski.others.forEach { addLine(xyOf(it.points)) } } }
+    // The route: solid where it follows runs, lifts and the railway, dashed on foot; each piece on its exact line.
+    val route = remember(ui.plan, map.ski) {
         (ui.plan as? Plan.Route)?.let { r ->
-            val lines = Live.route(r, map.osm, pistes, map.base.lines["rail"] ?: emptyList())
+            val lines = Live.route(r, map.ski)
             Path().apply { lines.filter { !it.dashed }.forEach { addLine(it.xy) } } to Path().apply { lines.filter { it.dashed }.forEach { addLine(it.xy) } }
         }
     }
-    val stops = remember(ui.plan) { (ui.plan as? Plan.Route)?.let { Live.stops(it) } ?: emptyList() }
+    val stops = remember(ui.plan, map.ski) { (ui.plan as? Plan.Route)?.let { Live.stops(it, map.ski) } ?: emptyList() }
     // The runs by colour and state, each one path; the longest line of each number carries its label.
     val pisteLayers = remember(pistes, trail) {
         pistes.groupBy { (LevelColorsPlain.of(it.level, trail) ?: Color.Unspecified) to it.open }
@@ -462,6 +466,11 @@ fun MapScreen(
                 width = w * density / s, cap = StrokeCap.Round, join = StrokeJoin.Round,
                 pathEffect = dash?.let { PathEffect.dashPathEffect(floatArrayOf(it * density / s, it * density / s)) },
             )
+            // Dots, for the winter walks: round ends of dashes of no length.
+            fun dots(w: Float, gap: Float) = Stroke(
+                width = w * density / s, cap = StrokeCap.Round,
+                pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, gap * density / s)),
+            )
             withTransform({
                 translate(size.width / 2f - cx * s, size.height / 2f - cy * s)
                 scale(s, s, pivot = Offset.Zero)
@@ -487,6 +496,8 @@ fun MapScreen(
                 drawPath(ground.road, c.road, style = line(2.5f))
                 drawPath(ground.rail, c.rail, style = line(3f))
                 drawPath(ground.rail, c.ground, style = line(1.2f, dash = 5f))
+                if (dpm >= 0.2f) drawPath(walks, c.walk, style = dots(2.6f, 5f))
+                drawPath(otherLifts, c.soft, style = line(1.2f))
                 route?.let { (solid, dashed) ->
                     drawPath(solid, c.casing, style = line(14f))
                     drawPath(solid, c.route, style = line(11f))
@@ -527,7 +538,7 @@ fun MapScreen(
                 return true
             }
             // Stations: a white dot; the stops of the route in yellow.
-            Network.PLACES.forEach { p ->
+            Network.PLACES.filter { !it.hub }.forEach { p ->
                 val q = p.points.first()
                 drawCircle(c.halo, 4.5f * density, Offset(sx(Proj.x(q)), sy(Proj.y(q))))
                 drawCircle(c.ink, 4.5f * density, Offset(sx(Proj.x(q)), sy(Proj.y(q))), style = Stroke(1.5f * density))
@@ -561,7 +572,7 @@ fun MapScreen(
                 val ic = 11f * density
                 translate(o.x - ic / 2, o.y - ic / 2) { with(fork) { draw(Size(ic, ic), colorFilter = ColorFilter.tint(c.ink)) } }
             }
-            if (dpm >= 0.06f) Network.PLACES.filter { it.key !in MAIN && it.key !in named }.forEach { p ->
+            if (dpm >= 0.06f) Network.PLACES.filter { it.key !in MAIN && it.key !in named && !it.hub }.forEach { p ->
                 val q = p.points.first(); label(p.name, stationStyle, sx(Proj.x(q)), sy(Proj.y(q)), c.ink)
             }
             map.base.labels.filter { it.kind == "village" && Network.PLACES.none { p -> p.name == it.text } }
@@ -576,10 +587,11 @@ fun MapScreen(
             if (dpm >= 0.08f) map.base.labels.filter { it.kind == "hamlet" }.forEach { label(it.text, peakStyle, sx(it.x), sy(it.y), c.soft, right = false) }
             // Lift codes on their line, and run numbers in the colour of their level, when there is room.
             lifts.forEach { l ->
-                val ax = sx(l.ax); val ay = sy(l.ay); val bx = sx(l.bx); val by = sy(l.by)
-                if (hypot(bx - ax, by - ay) < 56 * density) return@forEach
+                val sec = l.longestSection()
+                if (lineLength(sec) * s < 56 * density) return@forEach
+                val (mx, my) = middleOf(sec)
                 val fill = if (l.open) c.ink else c.soft
-                badge(measure(l.code, badgeStyle, inkOn(fill)), inkOn(fill), (ax + bx) / 2, (ay + by) / 2, fill, ::free, density, rounded = true)
+                badge(measure(l.code, badgeStyle, inkOn(fill)), inkOn(fill), sx(mx), sy(my), fill, ::free, density, rounded = true)
             }
             if (dpm >= 0.12f) pisteLabels.forEach { p ->
                 val (x, y) = middleOf(p.xy)
@@ -726,18 +738,24 @@ private fun middleOf(xy: FloatArray): Pair<Float, Float> {
 private fun DrawScope.drawLift(l: MapLift, c: MapColors, density: Float, s: Float, selected: Boolean) {
     val color = if (l.open) c.ink else c.soft.copy(alpha = 0.55f)
     val w = (if (selected) 4f else 2f) * density / s
-    val a = Offset(l.ax, l.ay)
-    val b = Offset(l.bx, l.by)
-    val len = hypot(l.bx - l.ax, l.by - l.ay)
-    if (len == 0f) return
-    val nx = -(l.by - l.ay) / len * 4f * density / s
-    val ny = (l.bx - l.ax) / len * 4f * density / s
-    drawLine(c.halo, a, b, strokeWidth = w + 3f * density / s, cap = StrokeCap.Round)
-    drawLine(
-        color, a, b, strokeWidth = w, cap = StrokeCap.Round,
-        pathEffect = if (l.open) null else PathEffect.dashPathEffect(floatArrayOf(4f * density / s, 3f * density / s)),
+    val path = Path().apply { addLine(l.xy) }
+    drawPath(path, c.halo, style = Stroke(w + 3f * density / s, cap = StrokeCap.Round, join = StrokeJoin.Round))
+    drawPath(
+        path, color,
+        style = Stroke(w, cap = StrokeCap.Round, join = StrokeJoin.Round, pathEffect = if (l.open) null else PathEffect.dashPathEffect(floatArrayOf(4f * density / s, 3f * density / s))),
     )
-    for (p in listOf(a, b)) drawLine(color, Offset(p.x - nx, p.y - ny), Offset(p.x + nx, p.y + ny), strokeWidth = 2f * density / s, cap = StrokeCap.Round)
+    // A short bar across the line at each station, the middle one too.
+    for (i in l.stations) {
+        val j = if (i == 0) 1 else i - 1
+        val dx = l.xy[2 * i] - l.xy[2 * j]
+        val dy = l.xy[2 * i + 1] - l.xy[2 * j + 1]
+        val len = hypot(dx, dy)
+        if (len == 0f) continue
+        val nx = -dy / len * 4f * density / s
+        val ny = dx / len * 4f * density / s
+        val p = Offset(l.xy[2 * i], l.xy[2 * i + 1])
+        drawLine(color, Offset(p.x - nx, p.y - ny), Offset(p.x + nx, p.y + ny), strokeWidth = 2f * density / s, cap = StrokeCap.Round)
+    }
 }
 
 /** Where you head: a soft cone in your direction. */
@@ -809,11 +827,18 @@ private fun Legend(c: MapColors, blue: Color, modifier: Modifier) {
                         pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5.dp.toPx(), 3.5.dp.toPx())),
                     )
                 }
-                Text(" zu", style = MaterialTheme.typography.labelMedium)
+                Text(" zu   ", style = MaterialTheme.typography.labelMedium)
+                Canvas(Modifier.size(16.dp, 10.dp)) {
+                    drawLine(
+                        c.walk, Offset(1.dp.toPx(), size.height / 2), Offset(size.width, size.height / 2), 2.6.dp.toPx(), StrokeCap.Round,
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, 5.dp.toPx())),
+                    )
+                }
+                Text(" Weg", style = MaterialTheme.typography.labelMedium)
             }
         }
         Text(
-            "© OpenStreetMap-Mitwirkende, swisstopo", Modifier.padding(start = 4.dp, top = 4.dp),
+            "© OpenStreetMap-Mitwirkende, swisstopo, BAV, ASTRA", Modifier.padding(start = 4.dp, top = 4.dp),
             style = MaterialTheme.typography.labelSmall, color = c.soft,
         )
     }
@@ -832,7 +857,7 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                 Text(
                     when (p) {
                         is Pick.OfLift -> "Lift ${p.lift.code}"
-                        is Pick.OfPiste -> "Piste ${p.piste.ref}"
+                        is Pick.OfPiste -> if (p.piste.ref.isEmpty()) "Verbindung" else "Piste ${p.piste.ref}"
                         is Pick.OfPlace -> p.place.name
                         is Pick.OfFood -> p.food.label
                         Pick.OfMe -> "Du"
@@ -859,6 +884,8 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                     is Pick.OfPiste -> {
                         p.piste.name?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                         val state = when {
+                            // A link between pistes: open with the pistes it joins.
+                            p.piste.ref.isEmpty() && ui.snapshot != null -> (if (p.piste.open) "Offen" else "Zu") + " mit den Pisten daran" + (p.piste.level?.let { ", $it" } ?: "")
                             !p.piste.known -> "Nicht im Bericht"
                             p.piste.open -> "Offen" + (p.piste.level?.let { ", $it" } ?: "")
                             else -> "Zu" + (p.piste.level?.let { ", $it" } ?: "")

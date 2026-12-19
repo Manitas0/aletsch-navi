@@ -74,7 +74,7 @@ fun PlacePickerContent(
     var search by remember { mutableStateOf("") }
     var food by remember { mutableStateOf(initialFood && foods.isNotEmpty()) }
     val f = Planner.norm(search)
-    val places = if (food) emptyMap() else Network.PLACES.filter { p -> f.isEmpty() || p.names.any { Planner.norm(it).contains(f) } }
+    val places = if (food) emptyMap() else Network.PLACES.filter { p -> !p.hub && (f.isEmpty() || p.names.any { Planner.norm(it).contains(f) }) }
         .groupBy { areaOfPlace(it.key) }.toSortedMap(compareBy { it.ordinal })
     // On the tab of the places, a name that is no place may still be a restaurant.
     val eats = when {
