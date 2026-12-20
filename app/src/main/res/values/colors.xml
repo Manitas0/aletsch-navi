@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Snow behind the screens; granite and the signpost yellow for the icon. -->
-    <color name="ground">#FFF6F8F9</color>
-    <color name="icon_bg">#FF1C2430</color>
+    <!-- White paper behind the screens; for the icon black, the snow, and the yellow of the signposts. -->
+    <color name="ground">#FFFFFFFF</color>
+    <color name="icon_bg">#FF000000</color>
     <color name="icon_fg">#FFFFFFFF</color>
-    <color name="icon_accent">#FFF5C400</color>
+    <color name="icon_accent">#FFFFCC00</color>
 </resources>

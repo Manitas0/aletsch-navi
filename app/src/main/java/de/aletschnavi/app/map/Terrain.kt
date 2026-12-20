@@ -62,6 +62,9 @@ class Terrain(
 
     /** Elevation in metres. */
     fun z(i: Int) = base + elev[i] / 10f
+
+    /** The height of the ground at [p] in whole metres, as a signpost gives it; null outside the grid. */
+    fun heightAt(p: de.aletschnavi.app.nav.LatLon): Int? = index(Proj.x(p), Proj.y(p)).takeIf { it >= 0 }?.let { z(it).roundToInt() }
     fun slopeAt(i: Int) = slope[i].toInt()
     fun nearAt(i: Int) = near[i].toInt()
     fun has(i: Int, flag: Int) = flags[i].toInt() and flag != 0

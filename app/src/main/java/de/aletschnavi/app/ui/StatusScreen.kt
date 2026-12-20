@@ -44,6 +44,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
@@ -66,29 +72,20 @@ fun StatusScreen(ui: Ui, startSection: Int = 0, onGoTo: (String) -> Unit = {}) {
     var section by rememberSaveable { mutableIntStateOf(startSection) }
     var onlyOpen by rememberSaveable { mutableStateOf(true) }
     val s = ui.snapshot?.status
-    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 28.dp)) {
-        noticeOf(ui)?.let { text -> item { Notice(text); Spacer(Modifier.height(12.dp)) } }
+    LazyColumn(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 32.dp)) {
+        noticeOf(ui)?.let { text -> item { Notice(text); Spacer(Modifier.height(16.dp)) } }
         if (s == null) {
             item { Text(if (ui.loading) "Lade den Statusbericht …" else "Noch kein Statusbericht. Tippe oben auf Aktualisieren.", color = MaterialTheme.colorScheme.onSurfaceVariant) }
             return@LazyColumn
         }
         item { RunHero(s.run, s.km) }
-        item { Spacer(Modifier.height(20.dp)) }
+        item { Spacer(Modifier.height(16.dp)); Hair(); Spacer(Modifier.height(16.dp)) }
         item { Counts(ui) }
         item { Spacer(Modifier.height(20.dp)) }
-        item {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                listOf("Lifte", "Pisten", "Wege", "Essen").forEachIndexed { i, label ->
-                    SegmentedButton(
-                        selected = section == i, onClick = { section = i }, shape = SegmentedButtonDefaults.itemShape(i, 4),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.tertiary, activeContentColor = MaterialTheme.colorScheme.onTertiary),
-                    ) { Text(label) }
-                }
-            }
-        }
+        item { Tabs(listOf("Lifte", "Pisten", "Wege", "Essen"), section, onSelect = { section = it }) }
         if (section != 3) item {
             Row(
-                Modifier.fillMaxWidth().padding(top = 6.dp).toggleable(value = onlyOpen, role = Role.Switch, onValueChange = { onlyOpen = it }),
+                Modifier.fillMaxWidth().padding(top = 8.dp).toggleable(value = onlyOpen, role = Role.Switch, onValueChange = { onlyOpen = it }),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Text("Nur was jetzt offen ist", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
@@ -105,7 +102,7 @@ fun StatusScreen(ui: Ui, startSection: Int = 0, onGoTo: (String) -> Unit = {}) {
     }
 }
 
-/** The sledging run Fiescheralp – Lax: the reason this app began. */
+/** The sledging run Fiescheralp – Lax: the reason this app began; its state in large type, as on a board. */
 @Composable
 private fun RunHero(run: String, km: Double) {
     val trail = LocalTrail.current
@@ -114,60 +111,63 @@ private fun RunHero(run: String, km: Double) {
         "soon" -> "Bald offen" to trail.soon
         else -> "Zu" to MaterialTheme.colorScheme.onSurface
     }
-    Row(
-        Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surfaceContainerLow, RoundedCornerShape(20.dp))
-            .border(1.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(20.dp)).padding(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(52.dp).background(MaterialTheme.colorScheme.tertiary, CircleShape), contentAlignment = Alignment.Center) {
-            Icon(AppIcons.Sled, null, Modifier.size(28.dp), tint = MaterialTheme.colorScheme.onTertiary)
+    Column(Modifier.fillMaxWidth()) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(AppIcons.Sled, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            Spacer(Modifier.width(8.dp))
+            Text("Schlittelpiste Fiescheralp–Lax", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(km(km), style = MaterialTheme.typography.bodyMedium.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Spacer(Modifier.width(14.dp))
-        Column(Modifier.weight(1f)) {
-            Text("Schlittelpiste Fiescheralp–Lax", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(word, style = MaterialTheme.typography.headlineMedium, color = color)
-        }
-        Text(km(km), style = MaterialTheme.typography.titleMedium.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(word, Modifier.padding(top = 2.dp), style = MaterialTheme.typography.displaySmall, color = color)
     }
 }
 
-/** How much is open now, in words and as a share. */
+/** How much is open now: the count in large figures, a thin bar of the share under it. */
 @Composable
 private fun Counts(ui: Ui) {
     val s = ui.snapshot?.status ?: return
     val lifts = s.lifts.count { it.openAt(ui.now, ui.day.dayOfWeek.value) }
     val slopes = s.slopes.count { it.open }
     val ski = skiNow(ui.now)
-    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-        Share(Modifier.weight(1f), "$lifts von ${s.lifts.size}", "Liften offen", lifts, s.lifts.size)
-        if (ski) Share(Modifier.weight(1f), "$slopes von ${s.slopes.size}", "Pisten offen, ${km(s.slopes.filter { it.open }.sumOf { it.km ?: 0.0 })}", slopes, s.slopes.size)
-        else Share(Modifier.weight(1f), "Pisten", "offen von 9 bis 17 Uhr", 0, 1)
+    Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+        Share(Modifier.weight(1f), "$lifts", "/${s.lifts.size}", "Lifte offen", lifts, s.lifts.size)
+        if (ski) Share(Modifier.weight(1f), "$slopes", "/${s.slopes.size}", "Pisten offen, ${km(s.slopes.filter { it.open }.sumOf { it.km ?: 0.0 })}", slopes, s.slopes.size)
+        else Share(Modifier.weight(1f), "9–17", " Uhr", "sind die Pisten offen", 0, 1)
     }
 }
 
 @Composable
-private fun Share(modifier: Modifier, value: String, label: String, part: Int, whole: Int) {
+private fun Share(modifier: Modifier, value: String, of: String, label: String, part: Int, whole: Int) {
     Column(modifier) {
-        Text(value, style = MaterialTheme.typography.titleLarge.merge(Tabular))
+        Text(
+            buildAnnotatedString {
+                append(value)
+                withStyle(SpanStyle(color = MaterialTheme.colorScheme.onSurfaceVariant, fontWeight = FontWeight.Medium, fontSize = MaterialTheme.typography.titleMedium.fontSize)) { append(of) }
+            },
+            style = MaterialTheme.typography.headlineMedium.merge(Tabular),
+        )
         Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         LinearProgressIndicator(
             progress = { if (whole > 0) part.toFloat() / whole else 0f },
-            modifier = Modifier.fillMaxWidth().height(6.dp),
-            color = LocalTrail.current.open, trackColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-            gapSize = 0.dp, drawStopIndicator = {},
+            modifier = Modifier.fillMaxWidth().height(4.dp),
+            color = LocalTrail.current.open, trackColor = MaterialTheme.colorScheme.outlineVariant,
+            strokeCap = StrokeCap.Butt, gapSize = 0.dp, drawStopIndicator = {},
         )
     }
 }
 
 private fun LazyListScope.areaHeader(label: String, key: String) {
     item(key = key) {
-        Text(label, Modifier.padding(top = 20.dp, bottom = 4.dp), style = MaterialTheme.typography.titleMedium)
+        Column(Modifier.padding(top = 24.dp)) {
+            Text(label, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleLarge)
+            Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.onSurface))
+        }
     }
 }
 
 private fun LazyListScope.empty(text: String) {
-    item { Text(text, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+    item { Text(text, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
 /** The state of a lift now: until when it runs, from when, or closed; a cable car from the valley by its timetable. */
@@ -189,7 +189,7 @@ private fun LazyListScope.liftItems(lifts: List<Lift>, now: Int, day: Int, onlyO
         items(list, key = { "lift-" + it.id + it.name }) { l ->
             val (state, on) = liftState(l, now, day)
             StatusRow(
-                badge = { Code(l.id, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface) },
+                badge = { CodeBadge(l.id, open = on) },
                 name = liftName(l.name), meta = null, state = state, on = on,
             )
         }
@@ -209,7 +209,7 @@ private fun LazyListScope.slopeItems(slopes: List<Slope>, now: Int, onlyOpen: Bo
         areaHeader(area.label, "slopes-${area.name}")
         items(list, key = { "slope-" + it.id + it.name + it.km }) { p ->
             StatusRow(
-                badge = { LevelCode(p) },
+                badge = { RunBadge(p.id.ifEmpty { "–" }, p.level, open = p.open) },
                 name = p.name, meta = listOfNotNull(p.level, p.km?.let(::km)).joinToString(", ").ifEmpty { null },
                 state = if (p.open) "offen" else "zu", on = p.open,
             )
@@ -259,36 +259,21 @@ private fun StatusRow(
             .heightIn(min = 52.dp).padding(vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Box(Modifier.widthIn(min = 46.dp)) { badge() }
-        Spacer(Modifier.width(10.dp))
+        Box(Modifier.widthIn(min = 44.dp)) { badge() }
+        Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(name, style = MaterialTheme.typography.bodyLarge)
+            Text(name, style = MaterialTheme.typography.bodyLarge, color = if (on || onClick != null) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             meta?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         }
         state?.let {
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.width(12.dp))
             Text(
-                it, style = MaterialTheme.typography.labelLarge.merge(Tabular),
+                it, style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold).merge(Tabular), textAlign = TextAlign.End,
                 color = if (on) LocalTrail.current.open else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
-    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-}
-
-@Composable
-private fun Code(text: String, bg: Color, fg: Color) {
-    Box(Modifier.widthIn(min = 40.dp).background(bg, RoundedCornerShape(8.dp)).padding(horizontal = 8.dp, vertical = 4.dp), contentAlignment = Alignment.Center) {
-        Text(text.ifEmpty { "–" }, style = MaterialTheme.typography.labelLarge, color = fg)
-    }
-}
-
-/** A slope number on its level colour, as on the piste map; black slopes white on black. */
-@Composable
-private fun LevelCode(p: Slope) {
-    val c = LevelColors.color(p.level)
-    val ink = if (p.level == "schwarz") MaterialTheme.colorScheme.background else Color.White
-    Code(p.id, c, if (p.level == null) MaterialTheme.colorScheme.background else ink)
+    Hair()
 }
 
 @Composable
@@ -302,7 +287,8 @@ private fun WayBadge(icon: ImageVector, tint: Color) {
 private fun About() {
     val uri = LocalUriHandler.current
     Column(Modifier.padding(top = 32.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Über die App", style = MaterialTheme.typography.titleMedium)
+        Hair()
+        Text("Über die App", Modifier.padding(top = 8.dp), style = MaterialTheme.typography.titleMedium)
         Text(
             "Daten aus dem Statusbericht der Aletsch Arena, beim Öffnen und alle 15 Minuten. Pisten und Lifte auf der Karte, Restaurants und ihre Öffnungszeiten: " +
                 "© OpenStreetMap-Mitwirkende (ODbL), Pistennummern abgeglichen mit dem Pistenplan der Aletsch Arena. " +
@@ -313,10 +299,10 @@ private fun About() {
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(
-            "Schrift Barlow (SIL Open Font License), Icons aus Material Icons (Apache-Lizenz 2.0).",
+            "Schrift Archivo (SIL Open Font License), Icons aus Material Icons (Apache-Lizenz 2.0).",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        OutlinedButton(onClick = { uri.openUri(StatusParser.URL) }) { Text("Statusbericht im Browser öffnen") }
+        SideButton("Statusbericht im Browser öffnen", onClick = { uri.openUri(StatusParser.URL) })
         val context = LocalContext.current
         val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
         version?.let { Text("Version $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }

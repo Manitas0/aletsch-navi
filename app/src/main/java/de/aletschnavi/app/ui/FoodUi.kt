@@ -64,10 +64,10 @@ fun FoodRow(food: Food, state: Pair<String, Boolean>?, onClick: () -> Unit) {
         state?.let { (text, open) ->
             Spacer(Modifier.width(8.dp))
             Text(
-                text, style = MaterialTheme.typography.labelLarge.merge(Tabular),
+                text, style = MaterialTheme.typography.labelLarge.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.Bold).merge(Tabular),
                 color = if (open) LocalTrail.current.open else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
-    HorizontalDivider(Modifier.padding(start = 58.dp), color = MaterialTheme.colorScheme.outlineVariant)
+    Hair(Modifier.padding(start = 20.dp, end = 20.dp))
 }

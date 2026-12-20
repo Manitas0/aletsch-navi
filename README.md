@@ -83,7 +83,7 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 - **Pistennummern**: abgeglichen mit dem Pistenplan auf aletscharena.ch (das Bild selbst ist nicht im Projekt).
 - **Gelände** (`app/src/main/assets/aletsch_terrain.bin`): aus dem Höhenmodell swissALTI3D (2 m, auf 10 m gemittelt), © [swisstopo](https://www.swisstopo.admin.ch), freie Geodaten mit Quellenangabe.
 - **Schutzgebiete** (`app/src/main/assets/aletsch_protected.json`): Wildruhezonen und eidgenössische Jagdbanngebiete © BAFU, Naturschutzgebiete © Pro Natura, über [geo.admin.ch](https://www.geo.admin.ch) (Open Data, Quellenangabe).
-- **Schrift**: [Barlow](https://github.com/jpt/barlow), © The Barlow Project Authors, SIL Open Font License 1.1 (`app/src/main/assets/licenses/barlow-ofl.txt`).
+- **Schrift**: [Archivo](https://github.com/Omnibus-Type/Archivo), © The Archivo Project Authors, SIL Open Font License 1.1 (`app/src/main/assets/licenses/archivo-ofl.txt`); in der App auf die lateinischen Zeichen gekürzt.
 - **Icons**: einige Pfade aus Material Icons (androidx.compose.material:material-icons-extended), © The Android Open Source Project, Apache License 2.0; die Kabinenbahn ist für diese App gezeichnet.
 
 ## Aufbau
@@ -92,6 +92,6 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 - `nav/`: Netz der Stationen, Lifte, Pisten, Wege und Fahrplan des Zugs (`Network`), Routenplaner mit Pausen (`Planner`), GPS-Zuordnung auf die genauen Linien (`Geo`)
 - `map/`: Karte: Untergrund (`BaseMap`), Lifte, Pisten und Route im Zustand des Berichts, Antippen (`Live`); Gelände (`Terrain`), Schutzgebiete (`Zone`), Relief und Hangneigung (`Layers`), Freeride-Linien (`Freeride`)
 - `tools/`: `aletsch_ski.py` rechnet die genauen Linien aller Pisten, Lifte, Wege und der Bahn und die Zeiten der Navi (aus OpenStreetMap, BAV, swissTLM3D, ASTRA und swissALTI3D), `osm_map.py` baut die Karte, `terrain.py` das Gelände aus swissALTI3D und den Schutzgebieten, `food_places.py` ordnet die Restaurants der nächsten Station zu. Die Rohdaten lädt man selbst; sie sind nicht im Projekt.
-- `ui/`: Compose-Oberfläche und ViewModel
+- `ui/`: Compose-Oberfläche und ViewModel. Gestaltet nach dem Schweizer Wegweiser und Fahrplan (`Theme`, `Swiss`): der Start als weisse Standorttafel mit Höhe, das Ziel als gelbe Richtungstafel mit Reisezeit, Haarlinien statt Kästen, die Schrift Archivo mit Tabellenziffern, Farbe nur für Pisten, offen/zu und die Route
 - `work/`: Hintergrund-Update und Warnungen (WorkManager)
 - `widget/`: Startbildschirm-Widget (Glance)

@@ -1,5 +1,6 @@
 package de.aletschnavi.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -20,6 +22,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
@@ -28,10 +31,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -43,6 +46,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -83,25 +88,21 @@ fun PlacePickerContent(
         else -> emptyList()
     }.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.toSortedMap(compareBy { it.ordinal })
     Column(modifier.fillMaxSize()) {
-        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Schliessen") }
             Text(title, style = MaterialTheme.typography.headlineSmall)
         }
-        if (foods.isNotEmpty()) {
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp)) {
-                listOf("Orte", "Essen & Trinken").forEachIndexed { i, label ->
-                    SegmentedButton(
-                        selected = food == (i == 1), onClick = { food = i == 1 }, shape = SegmentedButtonDefaults.itemShape(i, 2),
-                        colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.tertiary, activeContentColor = MaterialTheme.colorScheme.onTertiary),
-                    ) { Text(label) }
-                }
-            }
-        }
+        if (foods.isNotEmpty()) Tabs(listOf("Orte", "Essen & Trinken"), if (food) 1 else 0, onSelect = { food = it == 1 }, Modifier.padding(horizontal = 16.dp))
         OutlinedTextField(
             value = search, onValueChange = { search = it }, singleLine = true,
             leadingIcon = { Icon(Icons.Default.Search, null) },
             placeholder = { Text(if (food) "Name, Pizza, Bar oder Ort" else "Ort suchen") },
-            shape = RoundedCornerShape(14.dp), modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
+            shape = RoundedCornerShape(4.dp),
+            colors = OutlinedTextFieldDefaults.colors(
+                focusedBorderColor = MaterialTheme.colorScheme.onSurface, unfocusedBorderColor = MaterialTheme.colorScheme.outline,
+                cursorColor = MaterialTheme.colorScheme.onSurface,
+            ),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
         )
         LazyColumn(Modifier.fillMaxWidth().weight(1f)) {
             if (allowGps && f.isEmpty() && !food) item {
@@ -136,10 +137,10 @@ fun PlacePickerContent(
 
 @Composable
 private fun AreaTitle(label: String) {
-    Text(
-        label, Modifier.padding(start = 20.dp, top = 18.dp, bottom = 4.dp),
-        style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-    )
+    Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp)) {
+        Text(label, Modifier.padding(bottom = 6.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+        Box(Modifier.fillMaxWidth().height(2.dp).background(MaterialTheme.colorScheme.onSurface))
+    }
 }
 
 @Composable
@@ -160,24 +161,52 @@ private fun PlaceRow(name: String, others: String?, leading: (@Composable () -> 
     HorizontalDivider(Modifier.padding(start = 20.dp), color = MaterialTheme.colorScheme.outlineVariant)
 }
 
-/** A time of the day in steps of 15 minutes, from 5:00 to 23:45. */
+/** A time of the day in steps of 15 minutes, from 5:00 to 23:45: a slider for the hour, a step back or on for the quarter. */
 @Composable
 internal fun TimeDialog(title: String, initial: Int?, now: Int, noneLabel: String, onPick: (Int?) -> Unit, onDismiss: () -> Unit) {
     val start = (initial ?: ((now + 14) / 15 * 15)).coerceIn(300, 1425)
     var value by remember { mutableFloatStateOf(start.toFloat()) }
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    hhmm(value.toInt()), style = MaterialTheme.typography.displaySmall.merge(Tabular),
-                    textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
+    val ink = MaterialTheme.colorScheme.onSurface
+    Dialog(onDismissRequest = onDismiss) {
+        Surface(shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface) {
+            Column(Modifier.padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 12.dp)) {
+                Text(title, style = MaterialTheme.typography.titleLarge)
+                Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    StepButton(AppIcons.Minus, "15 Minuten früher", enabled = value > 300f) { value = (value - 15f).coerceAtLeast(300f) }
+                    Text(
+                        hhmm(value.toInt()), Modifier.weight(1f), style = MaterialTheme.typography.displayMedium.merge(Tabular),
+                        textAlign = TextAlign.Center,
+                    )
+                    StepButton(Icons.Default.Add, "15 Minuten später", enabled = value < 1425f) { value = (value + 15f).coerceAtMost(1425f) }
+                }
+                Slider(
+                    value = value, onValueChange = { value = (it / 15).toInt() * 15f }, valueRange = 300f..1425f,
+                    colors = SliderDefaults.colors(thumbColor = ink, activeTrackColor = ink, inactiveTrackColor = MaterialTheme.colorScheme.outlineVariant),
                 )
-                Slider(value = value, onValueChange = { value = (it / 15).toInt() * 15f }, valueRange = 300f..1425f)
+                Row(Modifier.fillMaxWidth()) {
+                    Text("5:00", Modifier.weight(1f), style = MaterialTheme.typography.labelMedium.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("23:45", style = MaterialTheme.typography.labelMedium.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Row(Modifier.fillMaxWidth().padding(top = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { onPick(null) }, colors = ButtonDefaults.textButtonColors(contentColor = ink)) { Text(noneLabel, style = MaterialTheme.typography.labelLarge) }
+                    Spacer(Modifier.weight(1f))
+                    MainButton("Übernehmen", onClick = { onPick(value.toInt()) })
+                }
             }
-        },
-        confirmButton = { TextButton(onClick = { onPick(value.toInt()) }) { Text("Übernehmen") } },
-        dismissButton = { TextButton(onClick = { onPick(null) }) { Text(noneLabel) } },
-    )
+        }
+    }
+}
+
+/** A square step of a quarter of an hour. */
+@Composable
+private fun StepButton(icon: ImageVector, label: String, enabled: Boolean, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick, enabled = enabled, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.size(48.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(icon, contentDescription = label, tint = if (enabled) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.outline)
+        }
+    }
 }

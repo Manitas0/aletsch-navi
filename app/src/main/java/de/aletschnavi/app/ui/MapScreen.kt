@@ -1,13 +1,15 @@
 package de.aletschnavi.app.ui
 
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.activity.compose.BackHandler
 import android.content.Context
 import androidx.core.content.edit
 import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.platform.LocalContext
@@ -51,7 +53,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -88,7 +89,9 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextStyle
@@ -178,28 +181,34 @@ class MapState(
     }
 }
 
-/** The colours of the ground; runs keep the colours of their level, you are the only turquoise. */
+/**
+ * The colours of the ground, as on a Swiss winter map: snow white, forest and water soft, the railway and the lifts
+ * black; runs keep the colours of their level, your route the yellow of the signposts, you are the only turquoise.
+ * [sheet] is the table around the edge of the map.
+ */
 private class MapColors(
-    val ground: Color, val rock: Color, val forest: Color, val village: Color, val water: Color, val building: Color,
+    val ground: Color, val sheet: Color, val edge: Color, val rock: Color, val forest: Color, val village: Color, val water: Color, val building: Color,
     val stream: Color, val river: Color, val street: Color, val road: Color, val rail: Color,
     val ink: Color, val soft: Color, val halo: Color, val me: Color, val route: Color, val casing: Color,
-    val zone: Color = Color(0xFFC62828), val walk: Color = Color(0xFF8E44AD),
+    val zone: Color = Color(0xFFD52B1E), val walk: Color = Color(0xFFD6338A),
 )
 
 private val LightMap = MapColors(
-    ground = Color(0xFFF6F8F9), rock = Color(0xFFE7E9EC), forest = Color(0xFFDCE7DE), village = Color(0xFFECE7E0),
-    water = Color(0xFFC6DEF0), building = Color(0xFFC3C8CF), stream = Color(0xFFB9D5EA), river = Color(0xFF9DC2DF),
-    street = Color(0xFFD9DDE2), road = Color(0xFFC0C6CD), rail = Color(0xFF6A7581),
-    ink = Color(0xFF1C2430), soft = Color(0xFF5B6673), halo = Color(0xFFF6F8F9), me = Color(0xFF0B9FB0),
-    route = Color(0xFFF5C400), casing = Color(0x401C2430),
+    ground = Color(0xFFFFFFFF), sheet = Color(0xFFEDEFF1), edge = Color(0xFF9AA3AB),
+    rock = Color(0xFFEBEDEF), forest = Color(0xFFD8E6D4), village = Color(0xFFEFEBE6),
+    water = Color(0xFFBFDDF2), building = Color(0xFFBCC2C8), stream = Color(0xFFA6CDE9), river = Color(0xFF8DBDE2),
+    street = Color(0xFFDCDFE3), road = Color(0xFFC4C9CF), rail = Color(0xFF000000),
+    ink = Color(0xFF000000), soft = Color(0xFF5A646E), halo = Color(0xFFFFFFFF), me = Color(0xFF0B9FB0),
+    route = SignYellow, casing = Color(0x59000000),
 )
 
 private val DarkMap = MapColors(
-    ground = Color(0xFF10161D), rock = Color(0xFF1A2129), forest = Color(0xFF16241D), village = Color(0xFF1F262E),
-    water = Color(0xFF16324A), building = Color(0xFF2F3843), stream = Color(0xFF1F3B54), river = Color(0xFF2A5375),
-    street = Color(0xFF262E38), road = Color(0xFF34404C), rail = Color(0xFF8A949E),
-    ink = Color(0xFFE6EBF0), soft = Color(0xFFA9B3BE), halo = Color(0xFF10161D), me = Color(0xFF2CC7D8),
-    route = Color(0xFFF5C400), casing = Color(0x80000000), walk = Color(0xFFC39BD3),
+    ground = Color(0xFF0A0C0E), sheet = Color(0xFF17191C), edge = Color(0xFF4A5057),
+    rock = Color(0xFF15181B), forest = Color(0xFF10211A), village = Color(0xFF1B1E21),
+    water = Color(0xFF0F2E47), building = Color(0xFF30363C), stream = Color(0xFF1F3B54), river = Color(0xFF2A5375),
+    street = Color(0xFF24282C), road = Color(0xFF353B41), rail = Color(0xFFA3ACB4),
+    ink = Color(0xFFF2F4F6), soft = Color(0xFFA3ACB4), halo = Color(0xFF0A0C0E), me = Color(0xFF2CC7D8),
+    route = SignYellow, casing = Color(0x99000000), walk = Color(0xFFFF7DBE),
 )
 
 /** The paths of the ground, in metres, built once. */
@@ -475,7 +484,8 @@ fun MapScreen(
                 }
                 .semantics { contentDescription = "Karte der Aletsch Arena" },
         ) {
-            drawRect(c.ground)
+            // The map is a sheet on a table: grey around it, a fine line along its edge.
+            drawRect(c.sheet)
             if (cx.isNaN()) return@Canvas
             val s = scale
             val dpm = s / density
@@ -492,6 +502,7 @@ fun MapScreen(
                 translate(size.width / 2f - cx * s, size.height / 2f - cy * s)
                 scale(s, s, pivot = Offset.Zero)
             }) {
+                map.base.box.let { b -> drawRect(c.ground, Offset(b[0], b[1]), Size(b[2] - b[0], b[3] - b[1])) }
                 drawPath(ground.rock, c.rock)
                 drawPath(ground.forest, c.forest)
                 drawPath(ground.village, c.village)
@@ -555,6 +566,10 @@ fun MapScreen(
             }
             fun sx(x: Float) = size.width / 2f + (x - cx) * s
             fun sy(y: Float) = size.height / 2f + (y - cy) * s
+            // The edge of the sheet: what lies beyond is not on this map.
+            map.base.box.let { b ->
+                drawRect(c.edge, Offset(sx(b[0]), sy(b[1])), Size((b[2] - b[0]) * s, (b[3] - b[1]) * s), style = Stroke(1f * density))
+            }
             val taken = ArrayList<Rect>()
             fun free(r: Rect): Boolean {
                 if (r.right < 0 || r.left > size.width || r.bottom < 0 || r.top > size.height) return false
@@ -682,23 +697,25 @@ fun MapScreen(
         // Below: what was tapped, or the legend; to the right the buttons.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                if (picked == null && !state.freeride) Legend(c, trail.blue, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                if (picked == null && !state.freeride) Legend(c, trail.blue, if (cx.isNaN()) 0f else scale / density, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (map.terrain != null) FreerideToggle(on = state.freeride, ink = c.ink) {
+                    if (map.terrain != null) FreerideToggle(on = state.freeride) {
                         when {
                             state.freeride -> state.freeride = false
                             accepted -> { picked = null; state.freeride = true }
                             else -> asking = true
                         }
                     }
-                    SmallFloatingActionButton(onClick = { if (!cx.isNaN()) glide(cx, cy, scale * 2) }, containerColor = MaterialTheme.colorScheme.surface) {
-                        Icon(Icons.Default.Add, contentDescription = "Vergrössern")
+                    // Zoom in and out in one box, as one control.
+                    MapBox {
+                        Column {
+                            MapIconButton(Icons.Default.Add, "Vergrössern") { if (!cx.isNaN()) glide(cx, cy, scale * 2) }
+                            Hair(Modifier.width(44.dp))
+                            MapIconButton(AppIcons.Minus, "Verkleinern") { if (!cx.isNaN()) glide(cx, cy, scale / 2) }
+                        }
                     }
-                    SmallFloatingActionButton(onClick = { if (!cx.isNaN()) glide(cx, cy, scale / 2) }, containerColor = MaterialTheme.colorScheme.surface) {
-                        Icon(AppIcons.Minus, contentDescription = "Verkleinern")
-                    }
-                    SmallFloatingActionButton(
-                        onClick = {
+                    MapBox(fill = if (follow) c.me else null) {
+                        MapIconButton(AppIcons.MyLocation, if (follow) "Folgt deinem Standort" else "Mein Standort", tint = if (follow) Color.White else null) {
                             when {
                                 !ui.gpsAllowed -> askGps()
                                 else -> {
@@ -706,10 +723,8 @@ fun MapScreen(
                                     if (me != null && !cx.isNaN()) glide(me.first, me.second, max(scale, 0.5f * density))
                                 }
                             }
-                        },
-                        containerColor = if (follow) c.me else MaterialTheme.colorScheme.surface,
-                        contentColor = if (follow) Color.White else MaterialTheme.colorScheme.onSurface,
-                    ) { Icon(AppIcons.MyLocation, contentDescription = if (follow) "Folgt deinem Standort" else "Mein Standort") }
+                        }
+                    }
                 }
             }
             if (state.freeride) {
@@ -826,65 +841,92 @@ private fun DrawScope.badge(t: TextLayoutResult, ink: Color, x: Float, y: Float,
     drawText(t, color = ink, topLeft = Offset(x - t.size.width / 2f, y - t.size.height / 2f))
 }
 
+/** A white box on the map with a hairline and a faint shadow, so that it lifts off the ground. */
 @Composable
-private fun MapChip(onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
-    Surface(
-        shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.shadow(2.dp, RoundedCornerShape(14.dp)).then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
-    ) {
-        Row(Modifier.padding(horizontal = 12.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+private fun MapBox(fill: Color? = null, onClick: (() -> Unit)? = null, content: @Composable () -> Unit) {
+    val shape = RoundedCornerShape(4.dp)
+    val m = Modifier.shadow(2.dp, shape)
+    val color = fill ?: MaterialTheme.colorScheme.surface
+    val border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    if (onClick != null) Surface(onClick = onClick, shape = shape, color = color, border = border, modifier = m) { content() }
+    else Surface(shape = shape, color = color, border = border, modifier = m) { content() }
+}
+
+@Composable
+private fun MapIconButton(icon: ImageVector, label: String, tint: Color? = null, onClick: () -> Unit) {
+    Box(Modifier.size(44.dp).clickable(onClickLabel = label, role = Role.Button, onClick = onClick).semantics { contentDescription = label }, contentAlignment = Alignment.Center) {
+        Icon(icon, null, Modifier.size(22.dp), tint = tint ?: MaterialTheme.colorScheme.onSurface)
     }
 }
 
-/** The route in one line: where to, when you arrive, whether it works. A tap opens the Navi. */
+@Composable
+private fun MapChip(onClick: (() -> Unit)? = null, content: @Composable RowScope.() -> Unit) {
+    MapBox(onClick = onClick) {
+        Row(Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) { content() }
+    }
+}
+
+/** The route as a signpost over the map: the goal, when you are there, whether it works. A tap opens the Navi. */
 @Composable
 private fun RouteChip(ui: Ui, goal: String, showNavi: () -> Unit) {
     val v = verdictOf(ui)
-    MapChip(onClick = showNavi) {
-        Icon(AppIcons.Flag, null, Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f, fill = false)) {
-            Text("Nach $goal", style = MaterialTheme.typography.titleSmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(
-                when {
-                    ui.startKey == null -> "Wähle den Start in der Navi"
-                    v == null -> "Warte auf den Bericht"
-                    v.time != null -> "Ankunft ${hhmm(v.time)}, ${v.pill}"
-                    else -> v.pill
-                },
-                style = MaterialTheme.typography.bodySmall.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    SignPlate(
+        title = goal, time = v?.time?.let { "an ${hhmm(it)}" }, onClick = showNavi,
+        note = when {
+            ui.startKey == null -> "Wähle den Start in der Navi"
+            v == null -> "Warte auf den Bericht"
+            else -> v.pill
+        },
+        height = 52.dp, big = false, modifier = Modifier.shadow(2.dp, ArrowPlateShape()),
+    )
+}
+
+/** What the lines mean: open runs solid, closed ones pale and dashed, walks dotted; the scale; whose map it is. */
+@Composable
+private fun Legend(c: MapColors, blue: Color, dpPerM: Float, modifier: Modifier) {
+    Column(modifier) {
+        MapBox {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Canvas(Modifier.size(22.dp, 10.dp)) { drawLine(blue, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 3.dp.toPx()) }
+                    Text(" offen   ", style = MaterialTheme.typography.labelMedium)
+                    Canvas(Modifier.size(22.dp, 10.dp)) {
+                        drawLine(
+                            blue.copy(alpha = 0.4f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.5.dp.toPx(),
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5.dp.toPx(), 3.5.dp.toPx())),
+                        )
+                    }
+                    Text(" zu   ", style = MaterialTheme.typography.labelMedium)
+                    Canvas(Modifier.size(16.dp, 10.dp)) {
+                        drawLine(
+                            c.walk, Offset(1.dp.toPx(), size.height / 2), Offset(size.width, size.height / 2), 2.6.dp.toPx(), StrokeCap.Round,
+                            pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, 5.dp.toPx())),
+                        )
+                    }
+                    Text(" Weg", style = MaterialTheme.typography.labelMedium)
+                }
+                if (dpPerM > 0f) ScaleBar(dpPerM, c)
+                Text("© OpenStreetMap-Mitwirkende, swisstopo, BAV, ASTRA", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.soft)
+            }
         }
     }
 }
 
-/** What the lines mean: open runs solid, closed ones pale and dashed; and whose map it is. */
+/** The scale, as on a printed map: a bar of a round length in black and white halves. */
 @Composable
-private fun Legend(c: MapColors, blue: Color, modifier: Modifier) {
-    Column(modifier) {
-        Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.surface.copy(alpha = 0.92f)) {
-            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                Canvas(Modifier.size(22.dp, 10.dp)) { drawLine(blue, Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 3.dp.toPx(), StrokeCap.Round) }
-                Text(" offen   ", style = MaterialTheme.typography.labelMedium)
-                Canvas(Modifier.size(22.dp, 10.dp)) {
-                    drawLine(
-                        blue.copy(alpha = 0.4f), Offset(0f, size.height / 2), Offset(size.width, size.height / 2), 2.5.dp.toPx(), StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(3.5.dp.toPx(), 3.5.dp.toPx())),
-                    )
-                }
-                Text(" zu   ", style = MaterialTheme.typography.labelMedium)
-                Canvas(Modifier.size(16.dp, 10.dp)) {
-                    drawLine(
-                        c.walk, Offset(1.dp.toPx(), size.height / 2), Offset(size.width, size.height / 2), 2.6.dp.toPx(), StrokeCap.Round,
-                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, 5.dp.toPx())),
-                    )
-                }
-                Text(" Weg", style = MaterialTheme.typography.labelMedium)
-            }
+private fun ScaleBar(dpPerM: Float, c: MapColors) {
+    val metres = listOf(50, 100, 200, 500, 1000, 2000, 5000).lastOrNull { it * dpPerM <= 96f } ?: 50
+    val w = (metres * dpPerM).coerceAtLeast(8f)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Canvas(Modifier.size(w.dp, 6.dp)) {
+            val h = size.height
+            drawRect(c.ink, Offset.Zero, Size(size.width / 2, h))
+            drawRect(c.halo, Offset(size.width / 2, 0f), Size(size.width / 2, h))
+            drawRect(c.ink, Offset.Zero, size, style = Stroke(1.dp.toPx()))
         }
         Text(
-            "© OpenStreetMap-Mitwirkende, swisstopo, BAV, ASTRA", Modifier.padding(start = 4.dp, top = 4.dp),
-            style = MaterialTheme.typography.labelSmall, color = c.soft,
+            "  " + if (metres >= 1000) "${metres / 1000} km" else "$metres m",
+            style = MaterialTheme.typography.labelMedium.merge(Tabular),
         )
     }
 }
@@ -893,12 +935,19 @@ private fun Legend(c: MapColors, blue: Color, modifier: Modifier) {
 @Composable
 private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
     Surface(
-        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(8.dp)),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 14.dp)) {
             val trail = LocalTrail.current
             Row(verticalAlignment = Alignment.CenterVertically) {
+                // A lift or a run shows its code in its box first, as in the lists.
+                when (p) {
+                    is Pick.OfLift -> { CodeBadge(p.lift.code, open = p.lift.open); Spacer(Modifier.width(10.dp)) }
+                    is Pick.OfPiste -> if (p.piste.ref.isNotEmpty()) { RunBadge(p.piste.ref, p.piste.level, open = p.piste.open); Spacer(Modifier.width(10.dp)) }
+                    else -> Unit
+                }
                 Text(
                     when (p) {
                         is Pick.OfLift -> "Lift ${p.lift.code}"
@@ -911,7 +960,7 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                 )
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Schliessen") }
             }
-            Column(Modifier.padding(end = 12.dp)) {
+            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 when (p) {
                     is Pick.OfLift -> {
                         Text(liftName(p.lift.name), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -925,7 +974,7 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                             ui.now < l.span!!.first -> "Öffnet ${hhmm(l.span!!.first)}" to false
                             else -> "Für heute zu" to false
                         }
-                        Text(text, style = MaterialTheme.typography.titleSmall, color = if (on) trail.open else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(text, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).merge(Tabular), color = if (on) trail.open else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     is Pick.OfPiste -> {
                         p.piste.name?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
@@ -936,7 +985,7 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                             p.piste.open -> "Offen" + (p.piste.level?.let { ", $it" } ?: "")
                             else -> "Zu" + (p.piste.level?.let { ", $it" } ?: "")
                         }
-                        Text(state, style = MaterialTheme.typography.titleSmall, color = if (p.piste.open && p.piste.known) trail.open else MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(state, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = if (p.piste.open && p.piste.known) trail.open else MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     is Pick.OfPlace -> GoButtons(act, p.place.key, food = false)
                     is Pick.OfFood -> {
@@ -944,7 +993,7 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                         foodNow(p.food, ui.day, ui.now)?.let { (text, open) ->
                             Text(
                                 when { open -> "Offen $text"; text == "zu" -> "Jetzt zu"; else -> "Öffnet " + text.removePrefix("ab ") },
-                                style = MaterialTheme.typography.titleSmall, color = if (open) trail.open else MaterialTheme.colorScheme.onSurfaceVariant,
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold).merge(Tabular), color = if (open) trail.open else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         GoButtons(act, p.food.key, food = true)
@@ -959,25 +1008,27 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
     }
 }
 
-/** Go there, start there, or, for a restaurant, stop there on the way. */
+/** Go there (a small yellow signpost), start there, or, for a restaurant, stop there on the way. */
 @Composable
 private fun GoButtons(act: UiActions, key: String, food: Boolean) {
-    Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        FilledTonalButton(onClick = { act.update { it.copy(goal = key) } }) { Text("Hierhin") }
-        if (food) OutlinedButton(onClick = { act.update { it.copy(via = key, viaStay = if (it.viaStay == 0) 60 else it.viaStay) } }) { Text("Einkehren") }
-        else OutlinedButton(onClick = { act.update { it.copy(start = key) } }) { Text("Von hier") }
+    Row(Modifier.padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        SignPlate("Hierhin", null, onClick = { act.update { it.copy(goal = key) } }, height = 48.dp, big = false)
+        if (food) SideButton("Einkehren", onClick = { act.update { it.copy(via = key, viaStay = if (it.viaStay == 0) 60 else it.viaStay) } })
+        else SideButton("Von hier", onClick = { act.update { it.copy(start = key) } })
     }
 }
 
-/** The switch for freeride: off a plain pill, on a dark one. */
+/** The switch for freeride: off a white box, on a black one. */
 @Composable
-private fun FreerideToggle(on: Boolean, ink: Color, onClick: () -> Unit) {
+private fun FreerideToggle(on: Boolean, onClick: () -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
     Surface(
-        onClick = onClick, shape = RoundedCornerShape(20.dp),
-        color = if (on) ink else MaterialTheme.colorScheme.surface, contentColor = if (on) inkOn(ink) else MaterialTheme.colorScheme.onSurface,
-        modifier = Modifier.shadow(3.dp, RoundedCornerShape(20.dp)).semantics { contentDescription = if (on) "Freeride beenden" else "Freeride, experimentell" },
+        onClick = onClick, shape = RoundedCornerShape(4.dp),
+        color = if (on) ink else MaterialTheme.colorScheme.surface, contentColor = if (on) MaterialTheme.colorScheme.surface else ink,
+        border = if (on) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.shadow(2.dp, RoundedCornerShape(4.dp)).semantics { contentDescription = if (on) "Freeride beenden" else "Freeride, experimentell" },
     ) {
-        Row(Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.heightIn(min = 44.dp).padding(horizontal = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(AppIcons.Ski, null, Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Text("Freeride", style = MaterialTheme.typography.labelLarge)
@@ -1013,30 +1064,48 @@ private fun FreeridePanel(
     onMyPosition: () -> Unit, onClose: () -> Unit,
 ) {
     val uri = LocalUriHandler.current
+    val ink = MaterialTheme.colorScheme.onSurface
     Surface(
-        shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surface,
-        modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(8.dp)),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 12.dp)) {
+        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Freeride", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.width(8.dp))
-                Text("experimentell", style = MaterialTheme.typography.labelMedium, color = LocalTrail.current.soon)
+                Spacer(Modifier.width(10.dp))
+                Text(
+                    "experimentell", Modifier.border(1.dp, LocalTrail.current.soon, RoundedCornerShape(2.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelMedium, color = LocalTrail.current.soon,
+                )
                 Spacer(Modifier.weight(1f))
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Freeride beenden") }
             }
             Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Lawinengefahr heute", Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-                    TextButton(onClick = { uri.openUri("https://whiterisk.ch/de/conditions") }) { Text("Bulletin") }
+                    Text("Lawinengefahr heute", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    TextButton(onClick = { uri.openUri("https://whiterisk.ch/de/conditions") }, colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
+                        Text("Bulletin", style = MaterialTheme.typography.labelLarge)
+                    }
                 }
-                SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                    Danger.entries.forEachIndexed { i, d ->
-                        SegmentedButton(
-                            selected = state.danger == d, onClick = { state.danger = d }, shape = SegmentedButtonDefaults.itemShape(i, Danger.entries.size),
-                            colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.tertiary, activeContentColor = MaterialTheme.colorScheme.onTertiary),
-                            icon = {},
-                        ) { Text(if (d == Danger.HIGH) "4+" else "${d.level}") }
+                // The levels in the colours of the European danger scale, as the bulletin shows them.
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Danger.entries.forEach { d ->
+                        val on = state.danger == d
+                        Surface(
+                            onClick = { state.danger = d }, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(if (on) 2.dp else 1.dp, if (on) ink else MaterialTheme.colorScheme.outline),
+                            modifier = Modifier.weight(1f).semantics { selected = on; contentDescription = "Gefahrenstufe ${d.label}" },
+                        ) {
+                            Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                                Box(Modifier.size(14.dp).background(dangerColor(d), RoundedCornerShape(2.dp)).border(1.dp, Color.Black.copy(alpha = 0.3f), RoundedCornerShape(2.dp)))
+                                Spacer(Modifier.width(8.dp))
+                                Text(
+                                    if (d == Danger.HIGH) "4+" else "${d.level}",
+                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium).merge(Tabular),
+                                )
+                            }
+                        }
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1051,24 +1120,16 @@ private fun FreeridePanel(
                     style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
                 )
                 when {
-                    state.danger == null -> Text("Wähle die Stufe aus dem Lawinenbulletin von heute.", style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon)
+                    state.danger == null -> Note("Wähle die Stufe aus dem Lawinenbulletin von heute.", Modifier.padding(vertical = 2.dp), mark = Mark.WARN)
                     busy -> Text("Suche eine Linie …", style = MaterialTheme.typography.bodyMedium)
                     result is FreerideResult.Lines -> {
                         val all = result.all
                         // Several lines: each by its number on the map and what sets it apart.
-                        if (all.size > 1) SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
-                            all.forEachIndexed { k, l ->
-                                SegmentedButton(
-                                    selected = shown == k, onClick = { onShow(k) }, shape = SegmentedButtonDefaults.itemShape(k, all.size),
-                                    colors = SegmentedButtonDefaults.colors(activeContainerColor = MaterialTheme.colorScheme.secondaryContainer),
-                                    icon = {},
-                                ) { Text("${k + 1} ${l.label}", style = MaterialTheme.typography.labelMedium, maxLines = 1, overflow = TextOverflow.Ellipsis) }
-                            }
-                        }
+                        if (all.size > 1) Tabs(all.mapIndexed { k, l -> "${k + 1} ${l.label}" }, shown.coerceIn(0, all.size - 1), onSelect = onShow)
                         val l = all[shown.coerceIn(0, all.size - 1)]
                         Text(
                             "${km(l.length / 1000.0)}, ${l.drop.roundToInt()} m abwärts, ca. ${l.minutes} Min",
-                            style = MaterialTheme.typography.titleSmall.merge(Tabular),
+                            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).merge(Tabular),
                         )
                         // Steepness off the runs, where the limit of the day holds: the runs are secured.
                         listOfNotNull(
@@ -1088,19 +1149,19 @@ private fun FreeridePanel(
                             color = if (share >= 0.5f) LocalTrail.current.soon else MaterialTheme.colorScheme.onSurface,
                         )
                         // Closed runs: crossed where it must, never followed.
-                        if (l.onClosed > 0f) Text(
+                        if (l.onClosed > 0f) Note(
                             (if (l.closedPistes.size == 1) "Quert die gesperrte Piste ${l.closedPistes[0]}" else if (l.closedPistes.isEmpty()) "Quert gesperrte Pisten" else "Quert gesperrte Pisten (Nr. ${l.closedPistes.take(3).joinToString(", ")})") +
                                 ": nur queren, nicht darauf fahren.",
-                            style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon,
+                            Modifier.padding(vertical = 2.dp), mark = Mark.WARN,
                         )
-                        result.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon) }
+                        result.note?.let { Note(it, Modifier.padding(vertical = 2.dp), mark = Mark.WARN) }
                         Text(
                             "Nur mit LVS, Schaufel und Sonde. Gelände und Schnee vor Ort prüfen." +
                                 (if (l.onPiste >= 50) " Pisten sind nur in der Betriebszeit gesichert." else ""),
                             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
-                    result is FreerideResult.None -> Text(result.why, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error)
+                    result is FreerideResult.None -> Note(result.why, Modifier.padding(vertical = 2.dp), mark = Mark.BAD)
                 }
                 // Without the report of today, or after hours, no run counts as secured: a line may then find no way where only
                 // a run leads down.
@@ -1115,6 +1176,14 @@ private fun FreeridePanel(
     }
 }
 
+/** The colours of the European avalanche danger scale: 1 green, 2 yellow, 3 orange, 4 and 5 red. */
+private fun dangerColor(d: Danger) = when (d) {
+    Danger.LOW -> Color(0xFFCCFF66)
+    Danger.MODERATE -> Color(0xFFFFFF00)
+    Danger.CONSIDERABLE -> Color(0xFFFF9900)
+    Danger.HIGH -> Color(0xFFFF0000)
+}
+
 /** A distance in metres, in tens below a kilometre. */
 private fun metres(m: Float) = if (m >= 1000) km(m / 1000.0) else "${(m / 10).roundToInt() * 10} m"
 
@@ -1124,12 +1193,12 @@ private fun SlopeLegend(c: MapColors) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         Layers.CLASSES.forEach { (deg, rgb) ->
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(10.dp).background(Color(0xFF000000 or rgb.toLong()).copy(alpha = 0.75f), RoundedCornerShape(2.dp)))
+                Box(Modifier.size(10.dp).background(Color(0xFF000000 or rgb.toLong()).copy(alpha = 0.75f)))
                 Text(" ${deg}°", style = MaterialTheme.typography.labelMedium.merge(Tabular))
             }
         }
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(10.dp).border(1.5.dp, c.zone, RoundedCornerShape(2.dp)))
+            Box(Modifier.size(10.dp).border(1.5.dp, c.zone))
             Text(" Schutzgebiet", style = MaterialTheme.typography.labelMedium)
         }
     }

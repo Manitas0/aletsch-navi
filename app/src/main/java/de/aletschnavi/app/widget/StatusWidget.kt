@@ -2,12 +2,12 @@ package de.aletschnavi.app.widget
 
 import android.content.Context
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.GlanceId
 import androidx.glance.GlanceModifier
-import androidx.glance.GlanceTheme
 import androidx.glance.LocalSize
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
@@ -16,6 +16,7 @@ import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
+import androidx.glance.color.ColorProvider
 import androidx.glance.layout.Alignment
 import androidx.glance.layout.Column
 import androidx.glance.layout.Row
@@ -44,7 +45,7 @@ class StatusWidget : GlanceAppWidget() {
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val snap = StatusRepository(context).cached()
         val now = AppViewModel.minutesNow()
-        provideContent { GlanceTheme { Content(snap, now) } }
+        provideContent { Content(snap, now) }
     }
 
     @Composable
@@ -55,14 +56,14 @@ class StatusWidget : GlanceAppWidget() {
         val ski = now >= Network.RUN_HOURS.first && now < Network.RUN_HOURS.last
         val lifts = s?.lifts?.count { it.openAt(now, java.time.LocalDate.now(AppViewModel.ZURICH).dayOfWeek.value) } ?: 0
         val slopes = s?.slopes?.count { it.open } ?: 0
-        val muted = GlanceTheme.colors.onSurfaceVariant
-        val ink = GlanceTheme.colors.onSurface
+        val muted = MUTED
+        val ink = INK
         val state = when (s?.run) { null -> "Noch kein Stand"; "open" -> "Offen"; "soon" -> "Bald offen"; else -> "Zu" }
-        val stateColor = if (open) GlanceTheme.colors.primary else ink
+        val stateColor = if (open) OPEN else ink
         val stateStyle = { fs: Int -> TextStyle(color = stateColor, fontSize = fs.sp, fontWeight = FontWeight.Bold) }
         val small = size.height < MEDIUM.height || size.width < MEDIUM.width
         Column(
-            modifier = GlanceModifier.fillMaxSize().background(GlanceTheme.colors.widgetBackground)
+            modifier = GlanceModifier.fillMaxSize().background(PAPER)
                 .padding(horizontal = if (small) 10.dp else 14.dp, vertical = if (small) 8.dp else 12.dp)
                 .clickable(actionStartActivity<MainActivity>()),
         ) {
@@ -103,6 +104,12 @@ class StatusWidget : GlanceAppWidget() {
     }
 
     companion object {
+        /** The colours of the app, not of the wallpaper: white paper and black type, in the dark the other way round. */
+        private val PAPER = ColorProvider(day = Color.White, night = Color.Black)
+        private val INK = ColorProvider(day = Color.Black, night = Color.White)
+        private val MUTED = ColorProvider(day = Color(0xFF5A646E), night = Color(0xFFA3ACB4))
+        private val OPEN = ColorProvider(day = Color(0xFF00804A), night = Color(0xFF4CC38A))
+
         val SMALL = DpSize(110.dp, 80.dp)
         val MEDIUM = DpSize(180.dp, 100.dp)
         val LARGE = DpSize(180.dp, 150.dp)
