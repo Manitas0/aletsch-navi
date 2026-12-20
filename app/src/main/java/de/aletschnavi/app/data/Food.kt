@@ -1,6 +1,6 @@
 package de.aletschnavi.app.data
 
-import android.content.Context
+import de.aletschnavi.app.platform.readAsset
 import org.json.JSONObject
 import kotlin.math.roundToInt
 
@@ -29,8 +29,9 @@ data class Food(
 }
 
 object FoodData {
-    fun load(context: Context, placeName: (String) -> String): List<Food> = runCatching {
-        parse(context.assets.open("aletsch_food.json").bufferedReader().use { it.readText() }, placeName)
+    /** From the app's files; [context] is the Android Context (nothing on iOS). */
+    fun load(context: Any?, placeName: (String) -> String): List<Food> = runCatching {
+        parse(readAsset(context, "aletsch_food.json").decodeToString(), placeName)
     }.getOrDefault(emptyList())
 
     fun parse(json: String, placeName: (String) -> String): List<Food> {

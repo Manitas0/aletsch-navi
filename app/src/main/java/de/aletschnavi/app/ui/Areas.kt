@@ -36,3 +36,6 @@ fun areaOfSlope(p: Slope): Area {
         else -> Area.FIESCH
     }
 }
+
+/** The groups in the order of the areas, west to east. */
+fun <V> Map<Area, V>.byArea(): Map<Area, V> = entries.sortedBy { it.key.ordinal }.associate { it.key to it.value }

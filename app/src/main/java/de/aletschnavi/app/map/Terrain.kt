@@ -1,8 +1,7 @@
 package de.aletschnavi.app.map
 
-import android.content.Context
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import de.aletschnavi.app.nav.degrees
+import de.aletschnavi.app.platform.readAsset
 import kotlin.math.atan
 import kotlin.math.floor
 import kotlin.math.hypot
@@ -30,7 +29,7 @@ class Terrain(
             fun e(rr: Int, cc: Int) = elev[rr.coerceIn(0, h - 1) * w + cc.coerceIn(0, w - 1)].toFloat()
             val dzdx = ((e(r - 1, c + 1) + 2 * e(r, c + 1) + e(r + 1, c + 1)) - (e(r - 1, c - 1) + 2 * e(r, c - 1) + e(r + 1, c - 1))) / (8 * cell * 10)
             val dzdy = ((e(r + 1, c - 1) + 2 * e(r + 1, c) + e(r + 1, c + 1)) - (e(r - 1, c - 1) + 2 * e(r - 1, c) + e(r - 1, c + 1))) / (8 * cell * 10)
-            slope[r * w + c] = Math.toDegrees(atan(hypot(dzdx, dzdy)).toDouble()).roundToInt().coerceIn(0, 90).toByte()
+            slope[r * w + c] = degrees(atan(hypot(dzdx, dzdy)).toDouble()).roundToInt().coerceIn(0, 90).toByte()
         }
         near = maxFilter(slope, 2)
     }
@@ -92,14 +91,13 @@ class Terrain(
         const val VILLAGE = 16
         const val NODATA = 32
 
-        fun load(context: Context): Terrain? = runCatching {
-            parse(context.assets.open("aletsch_terrain.bin").use { it.readBytes() })
-        }.getOrNull()
+        /** From the app's files; [context] is the Android Context (nothing on iOS). */
+        fun load(context: Any? = null): Terrain? = runCatching { parse(readAsset(context, "aletsch_terrain.bin")) }.getOrNull()
 
         fun parse(bytes: ByteArray): Terrain {
-            val b = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-            val magic = ByteArray(4).also { b.get(it) }
-            require(String(magic, Charsets.US_ASCII) == "ATRN") { "not a terrain" }
+            val b = LittleEndian(bytes)
+            require(bytes.copyOfRange(0, 4).decodeToString() == "ATRN") { "not a terrain" }
+            b.p = 4
             require(b.short.toInt() == 1) { "unknown version" }
             val w = b.short.toInt() and 0xFFFF
             val h = b.short.toInt() and 0xFFFF
@@ -113,8 +111,16 @@ class Terrain(
                 var acc = 0
                 for (c in 0 until w) { acc += b.short; elev[r * w + c] = acc.toShort() }
             }
-            val flags = ByteArray(w * h).also { b.get(it) }
+            val flags = bytes.copyOfRange(b.p, b.p + w * h)
             return Terrain(w, h, cell, x0, y0, elev, base, flags)
+        }
+
+        /** Reads the file's numbers, low byte first. */
+        private class LittleEndian(private val b: ByteArray) {
+            var p = 0
+            private fun byte(): Int = b[p++].toInt() and 0xFF
+            val short: Short get() = (byte() or (byte() shl 8)).toShort()
+            val float: Float get() = Float.fromBits(byte() or (byte() shl 8) or (byte() shl 16) or (byte() shl 24))
         }
     }
 }

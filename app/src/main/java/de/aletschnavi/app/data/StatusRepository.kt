@@ -9,9 +9,6 @@ import java.io.IOException
 import java.net.HttpURLConnection
 import java.net.URL
 
-/** The status report and when it was fetched (milliseconds). */
-data class Snapshot(val status: Status, val fetchedAt: Long)
-
 /**
  * Loads the status report from aletscharena.ch and keeps the last good page on the phone,
  * so the app, the widget and the warnings have it offline too. A load is about 40 KB (the server compresses it).

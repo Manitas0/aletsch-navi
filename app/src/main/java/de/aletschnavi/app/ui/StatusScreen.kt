@@ -51,7 +51,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.Role
@@ -62,9 +61,10 @@ import de.aletschnavi.app.data.Slope
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.data.hhmm
+import de.aletschnavi.app.platform.appVersion
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Planner
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 
 /** What is open: the sledging run first, then lifts, slopes, the ways on foot and by sledge, and places to eat, by village. */
 @Composable
@@ -93,7 +93,7 @@ fun StatusScreen(ui: Ui, startSection: Int = 0, onGoTo: (String) -> Unit = {}) {
             }
         }
         when (section) {
-            0 -> liftItems(s.lifts, ui.now, ui.day.dayOfWeek.value, onlyOpen)
+            0 -> liftItems(s.lifts, ui.now, ui.day.dow, onlyOpen)
             1 -> slopeItems(s.slopes, ui.now, onlyOpen)
             2 -> wayItems(s.sleds, s.walks.map { Slope("", it.name, null, null, it.open) }, onlyOpen)
             else -> foodItems(ui.foods, ui.day, ui.now, onGoTo)
@@ -126,7 +126,7 @@ private fun RunHero(run: String, km: Double) {
 @Composable
 private fun Counts(ui: Ui) {
     val s = ui.snapshot?.status ?: return
-    val lifts = s.lifts.count { it.openAt(ui.now, ui.day.dayOfWeek.value) }
+    val lifts = s.lifts.count { it.openAt(ui.now, ui.day.dow) }
     val slopes = s.slopes.count { it.open }
     val ski = skiNow(ui.now)
     Row(horizontalArrangement = Arrangement.spacedBy(24.dp)) {
@@ -184,7 +184,7 @@ private fun liftState(l: Lift, now: Int, day: Int): Pair<String, Boolean> {
 private fun LazyListScope.liftItems(lifts: List<Lift>, now: Int, day: Int, onlyOpen: Boolean) {
     val shown = if (onlyOpen) lifts.filter { it.openAt(now, day) } else lifts
     if (shown.isEmpty()) return empty(if (lifts.isEmpty()) "Der Bericht nennt keine Lifte." else "Gerade ist kein Lift offen.")
-    shown.groupBy(::areaOfLift).toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+    shown.groupBy(::areaOfLift).byArea().forEach { (area, list) ->
         areaHeader(area.label, "lifts-${area.name}")
         items(list, key = { "lift-" + it.id + it.name }) { l ->
             val (state, on) = liftState(l, now, day)
@@ -205,7 +205,7 @@ private fun LazyListScope.slopeItems(slopes: List<Slope>, now: Int, onlyOpen: Bo
         else -> "Heute ist keine Piste offen."
     })
     if (!skiNow(now)) empty("Pisten sind von 9 bis 17 Uhr offen und gesichert. Die Liste zeigt den Stand von heute.")
-    shown.groupBy(::areaOfSlope).toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+    shown.groupBy(::areaOfSlope).byArea().forEach { (area, list) ->
         areaHeader(area.label, "slopes-${area.name}")
         items(list, key = { "slope-" + it.id + it.name + it.km }) { p ->
             StatusRow(
@@ -233,10 +233,10 @@ private fun LazyListScope.wayItems(sleds: List<Slope>, walks: List<Slope>, onlyO
 }
 
 /** Places to eat by village; a tap plans the way there. */
-private fun LazyListScope.foodItems(foods: List<Food>, day: LocalDate, now: Int, onGoTo: (String) -> Unit) {
+private fun LazyListScope.foodItems(foods: List<Food>, day: Day, now: Int, onGoTo: (String) -> Unit) {
     if (foods.isEmpty()) return empty("Keine Restaurants geladen.")
     empty("Tippe auf ein Restaurant, und die Navi plant den Weg dorthin. Öffnungszeiten laut OpenStreetMap, ohne Gewähr.")
-    foods.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+    foods.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.byArea().forEach { (area, list) ->
         areaHeader(area.label, "food-${area.name}")
         items(list, key = { "food-" + it.id }) { f ->
             val now2 = foodNow(f, day, now)
@@ -303,8 +303,7 @@ private fun About() {
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         SideButton("Statusbericht im Browser öffnen", onClick = { uri.openUri(StatusParser.URL) })
-        val context = LocalContext.current
-        val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() }
+        val version = appVersion()
         version?.let { Text("Version $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }

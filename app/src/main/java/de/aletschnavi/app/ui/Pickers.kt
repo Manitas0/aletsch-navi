@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.nav.Network
@@ -61,7 +61,7 @@ import de.aletschnavi.app.nav.Planner
 /** Choosing a place: full screen, searchable, grouped by village; for the start also "my position"; places to eat on their own tab. */
 @Composable
 fun PlacePicker(
-    title: String, allowGps: Boolean, foods: List<Food>, day: LocalDate, now: Int,
+    title: String, allowGps: Boolean, foods: List<Food>, day: Day, now: Int,
     onPick: (String?) -> Unit, onDismiss: () -> Unit, initialFood: Boolean = false,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -73,20 +73,20 @@ fun PlacePicker(
 
 @Composable
 fun PlacePickerContent(
-    title: String, allowGps: Boolean, foods: List<Food>, day: LocalDate, now: Int,
+    title: String, allowGps: Boolean, foods: List<Food>, day: Day, now: Int,
     onPick: (String?) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, initialFood: Boolean = false,
 ) {
     var search by remember { mutableStateOf("") }
     var food by remember { mutableStateOf(initialFood && foods.isNotEmpty()) }
     val f = Planner.norm(search)
     val places = if (food) emptyMap() else Network.PLACES.filter { p -> !p.hub && (f.isEmpty() || p.names.any { Planner.norm(it).contains(f) }) }
-        .groupBy { areaOfPlace(it.key) }.toSortedMap(compareBy { it.ordinal })
+        .groupBy { areaOfPlace(it.key) }.byArea()
     // On the tab of the places, a name that is no place may still be a restaurant.
     val eats = when {
         food -> foods.filter { foodMatches(it, search) }
         f.isNotEmpty() && places.isEmpty() -> foods.filter { foodMatches(it, search) }
         else -> emptyList()
-    }.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.toSortedMap(compareBy { it.ordinal })
+    }.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.byArea()
     Column(modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 4.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onDismiss) { Icon(Icons.Default.Close, contentDescription = "Schliessen") }

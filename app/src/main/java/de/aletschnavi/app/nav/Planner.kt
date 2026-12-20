@@ -1,5 +1,6 @@
 package de.aletschnavi.app.nav
 
+import kotlin.math.roundToLong
 import de.aletschnavi.app.data.Lift
 import de.aletschnavi.app.data.Slope
 import de.aletschnavi.app.data.Walk
@@ -95,7 +96,7 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
         }
     }
 
-    private fun duration(e: Edge) = if (e.kind == Kind.LIFT || e.kind == Kind.TRAIN) e.min else Math.round(e.min * opts.pace).toInt()
+    private fun duration(e: Edge) = if (e.kind == Kind.LIFT || e.kind == Kind.TRAIN) e.min else (e.min * opts.pace).roundToLong().toInt()
 
     private class Leg(val steps: List<Step>, val end: Int, val node: String)
 

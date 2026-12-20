@@ -1,0 +1,84 @@
+# The Xcode project of the iOS app, for XcodeGen: `xcodegen generate` makes AletschNavi.xcodeproj here.
+# The app is the Kotlin framework ComposeApp (built by Gradle from ../ in a build phase) in a small SwiftUI shell.
+name: AletschNavi
+options:
+  bundleIdPrefix: de.aletschnavi
+  deploymentTarget:
+    iOS: "15.0"
+settings:
+  base:
+    MARKETING_VERSION: "2.2"
+    CURRENT_PROJECT_VERSION: "15"
+targets:
+  AletschNavi:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: iosApp
+      # The same files as the Android app: the lines of the ski area, the map, the terrain, the places to eat, the font.
+      - path: ../../app/src/main/assets/aletsch_ski.json
+        buildPhase: resources
+      - path: ../../app/src/main/assets/aletsch_map.json
+        buildPhase: resources
+      - path: ../../app/src/main/assets/aletsch_food.json
+        buildPhase: resources
+      - path: ../../app/src/main/assets/aletsch_protected.json
+        buildPhase: resources
+      - path: ../../app/src/main/assets/aletsch_terrain.bin
+        buildPhase: resources
+      - path: ../../app/src/main/assets/licenses/archivo-ofl.txt
+        buildPhase: resources
+      - path: ../../app/src/main/res/font/archivo_regular.ttf
+        buildPhase: resources
+      - path: ../../app/src/main/res/font/archivo_medium.ttf
+        buildPhase: resources
+      - path: ../../app/src/main/res/font/archivo_semibold.ttf
+        buildPhase: resources
+      - path: ../../app/src/main/res/font/archivo_bold.ttf
+        buildPhase: resources
+    info:
+      path: iosApp/Info.plist
+      properties:
+        CFBundleDisplayName: Aletsch Navi
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        NSLocationWhenInUseUsageDescription: Damit das Navi weiss, wo du am Berg bist, und die Karte dich zeigt. Nur solange die App offen ist.
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        ITSAppUsesNonExemptEncryption: false
+        CADisableMinimumFrameDurationOnPhone: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: de.aletschnavi.app
+        PRODUCT_NAME: AletschNavi
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_VERSION: "5.0"
+        GENERATE_INFOPLIST_FILE: NO
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        ENABLE_BITCODE: NO
+        FRAMEWORK_SEARCH_PATHS:
+          - $(inherited)
+          - $(SRCROOT)/../build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)
+        OTHER_LDFLAGS:
+          - $(inherited)
+          - -framework
+          - ComposeApp
+    preBuildScripts:
+      - name: Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          cd "$SRCROOT/../.."
+          ./gradlew -p ios embedAndSignAppleFrameworkForXcode

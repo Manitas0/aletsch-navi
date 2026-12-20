@@ -1,5 +1,11 @@
 package de.aletschnavi.app.data
 
+import de.aletschnavi.app.platform.nowMillis
+import de.aletschnavi.app.platform.zurich
+
+/** The status report and when it was fetched (milliseconds). */
+data class Snapshot(val status: Status, val fetchedAt: Long)
+
 /** A lift from the status page: its code ("A1", "X"), name, state and hours ("9:00–16:30", null when the page gives none). */
 data class Lift(val id: String, val name: String, val open: Boolean, val hours: String?) {
     /** Opening and closing minute of the day, or null without hours. */
@@ -58,10 +64,8 @@ fun hhmm(m: Int): String {
 }
 
 /** When the report was loaded: "Stand 9:58", or with the date when that was not today ("Stand 17.12. 16:05"). */
-fun standOf(fetchedAt: Long, now: Long = System.currentTimeMillis()): String {
-    val zone = java.time.ZoneId.of("Europe/Zurich")
-    val at = java.time.Instant.ofEpochMilli(fetchedAt).atZone(zone)
-    val today = java.time.Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
+fun standOf(fetchedAt: Long, now: Long = nowMillis()): String {
+    val at = zurich(fetchedAt)
     val time = "${at.hour}:${at.minute.toString().padStart(2, '0')}"
-    return if (at.toLocalDate() == today) "Stand $time" else "Stand ${at.dayOfMonth}.${at.monthValue}. $time"
+    return if (at.day == zurich(now).day) "Stand $time" else "Stand ${at.day.day}.${at.day.month}. $time"
 }

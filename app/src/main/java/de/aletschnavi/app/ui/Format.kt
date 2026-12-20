@@ -3,8 +3,9 @@ package de.aletschnavi.app.ui
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.data.standOf
 import de.aletschnavi.app.nav.Network
-import java.time.Instant
-import java.time.LocalDate
+import de.aletschnavi.app.data.today
+import de.aletschnavi.app.platform.decimal
+import de.aletschnavi.app.platform.zurich
 
 internal fun stampText(ui: Ui): String {
     val snap = ui.snapshot ?: return if (ui.loading) "Lade den Statusbericht" else "Noch kein Stand"
@@ -13,8 +14,8 @@ internal fun stampText(ui: Ui): String {
 
 /** The day of the report when it is not from today, like "17.12.". */
 internal fun oldReport(ui: Ui): String? {
-    val at = Instant.ofEpochMilli(ui.snapshot?.fetchedAt ?: return null).atZone(AppViewModel.ZURICH).toLocalDate()
-    return if (at == LocalDate.now(AppViewModel.ZURICH)) null else "${at.dayOfMonth}.${at.monthValue}."
+    val at = zurich(ui.snapshot?.fetchedAt ?: return null).day
+    return if (at == today()) null else "${at.day}.${at.month}."
 }
 
 /** What to say above everything: a failed load, a report from another day. */
@@ -43,7 +44,7 @@ internal fun valleyState(id: String, now: Int, day: Int): Pair<String, Boolean>?
 
 internal fun span(d: Int) = if (d >= 60) "${d / 60} h" + (if (d % 60 > 0) " ${d % 60} Min" else "") else "$d Min"
 
-internal fun km(v: Double) = String.format(java.util.Locale.GERMANY, if (v >= 10) "%.0f km" else "%.1f km", v)
+internal fun km(v: Double) = decimal(v, if (v >= 10) 0 else 1) + " km"
 
 /** Lift names come from the English page: its "(View Point)" in German. */
 internal fun liftName(name: String) = name.replace("(View Point)", "(Aussichtspunkt)")

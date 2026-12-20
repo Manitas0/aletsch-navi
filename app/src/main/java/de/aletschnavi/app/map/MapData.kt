@@ -1,7 +1,8 @@
 package de.aletschnavi.app.map
 
-import android.content.Context
 import de.aletschnavi.app.nav.LatLon
+import de.aletschnavi.app.nav.radians
+import de.aletschnavi.app.platform.readAsset
 import org.json.JSONArray
 import org.json.JSONObject
 import kotlin.math.cos
@@ -13,7 +14,7 @@ import kotlin.math.cos
 object Proj {
     const val LAT0 = 46.40
     const val LON0 = 8.06
-    private val PHI = Math.toRadians(LAT0)
+    private val PHI = radians(LAT0)
     val KX = 111_412.84 * cos(PHI) - 93.5 * cos(3 * PHI) + 0.118 * cos(5 * PHI)
     val KY = 111_132.954 - 559.822 * cos(2 * PHI) + 1.175 * cos(4 * PHI)
 
@@ -41,8 +42,9 @@ class BaseMap(
     companion object {
         val EMPTY = BaseMap(emptyMap(), emptyMap(), emptyList(), floatArrayOf(-6000f, -4000f, 6000f, 4000f))
 
-        fun load(context: Context): BaseMap = runCatching {
-            parse(context.assets.open("aletsch_map.json").bufferedReader().use { it.readText() })
+        /** From the app's files; [context] is the Android Context (nothing on iOS). */
+        fun load(context: Any? = null): BaseMap = runCatching {
+            parse(readAsset(context, "aletsch_map.json").decodeToString())
         }.getOrDefault(EMPTY)
 
         fun parse(json: String): BaseMap {

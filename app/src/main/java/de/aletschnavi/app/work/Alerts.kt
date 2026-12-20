@@ -14,8 +14,6 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import de.aletschnavi.app.MainActivity
 import de.aletschnavi.app.R
-import de.aletschnavi.app.data.hhmm
-import de.aletschnavi.app.nav.Kind
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Plan
 import org.json.JSONArray
@@ -24,9 +22,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
 
-/** Warnings planned today for the route to [goal] (its key; [name] to show), at these minutes of the day. */
-data class AlertPlan(val goal: String, val times: List<Int>, val name: String = Network.name(goal))
-
 /**
  * Warnings 15 minutes before a lift of the route closes. They are alarms, so they come on time even when the phone sleeps
  * in a pocket (a background job could come much later then).
@@ -34,12 +29,9 @@ data class AlertPlan(val goal: String, val times: List<Int>, val name: String = 
 object Alerts {
     const val CHANNEL = "route"
     private const val PREFS = "alerts"
-    private const val FIRST_CODE = 100
-    private const val MAX = 20
+    private const val FIRST_CODE = Warnings.FIRST_CODE
+    private const val MAX = Warnings.MAX
     private val ZURICH: ZoneId = ZoneId.of("Europe/Zurich")
-
-    /** One warning: at minute [at] of today, its notification [id], what it says. */
-    private data class Entry(val at: Int, val id: Int, val title: String, val text: String)
 
     /**
      * The warnings planned today, if any. Alarms that are gone meanwhile (the phone restarted, the app was stopped)
@@ -57,17 +49,17 @@ object Alerts {
         load(context)?.let { (_, entries) -> restore(context, entries, now) }
     }
 
-    private fun restore(context: Context, entries: List<Entry>, now: Int) {
+    private fun restore(context: Context, entries: List<AlertEntry>, now: Int) {
         for (e in entries) if (e.at > now && pending(context, e.id, create = false) == null) arm(context, e)
     }
 
-    private fun load(context: Context): Pair<String, List<Entry>>? {
+    private fun load(context: Context): Pair<String, List<AlertEntry>>? {
         val p = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (p.getString("day", null) != today()) return null
         val goal = p.getString("goal", null) ?: return null
         val entries = runCatching {
             val a = JSONArray(p.getString("entries", "[]"))
-            (0 until a.length()).map { i -> a.getJSONObject(i).let { Entry(it.getInt("at"), it.getInt("id"), it.getString("title"), it.getString("text")) } }
+            (0 until a.length()).map { i -> a.getJSONObject(i).let { AlertEntry(it.getInt("at"), it.getInt("id"), it.getString("title"), it.getString("text")) } }
         }.getOrDefault(emptyList())
         return if (entries.isEmpty()) null else goal to entries
     }
@@ -75,16 +67,7 @@ object Alerts {
     /** A warning 15 minutes before each lift of [route] closes, in place of earlier ones. Null when none lies ahead. */
     fun schedule(context: Context, route: Plan.Route, goal: String, now: Int, name: String = Network.name(goal)): AlertPlan? {
         cancel(context)
-        val entries = ArrayList<Entry>()
-        for (s in route.steps) {
-            val close = s.close ?: continue
-            val at = close - 15
-            if (s.edge.kind != Kind.LIFT || at <= now || entries.any { it.at == at } || entries.size >= MAX) continue
-            // A cable car from the valley closes with its last run.
-            val title = (if (s.lift?.timetable == true) "Letzte Fahrt Lift ${s.lift.id} um ${hhmm(close)}" else "Lift ${s.lift?.id ?: ""} schliesst um ${hhmm(close)}").replace("  ", " ")
-            val text = "${Network.name(s.edge.a)} → ${Network.name(s.edge.b)} auf deinem Weg nach $name: noch 15 Minuten."
-            entries += Entry(at, FIRST_CODE + entries.size, title, text)
-        }
+        val entries = Warnings.entries(route, now, name)
         if (entries.isEmpty()) return null
         entries.forEach { arm(context, it) }
         val json = JSONArray(entries.map { JSONObject().put("at", it.at).put("id", it.id).put("title", it.title).put("text", it.text) })
@@ -95,7 +78,7 @@ object Alerts {
     }
 
     /** The alarm of one warning: exact where the phone allows it, else as near as it can while the phone sleeps. */
-    private fun arm(context: Context, e: Entry) {
+    private fun arm(context: Context, e: AlertEntry) {
         val am = context.getSystemService(AlarmManager::class.java) ?: return
         val pending = pending(context, e.id, create = true, e) ?: return
         val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()
@@ -104,7 +87,7 @@ object Alerts {
     }
 
     /** The pending broadcast of warning [id]; with [create] false only one that exists. */
-    private fun pending(context: Context, id: Int, create: Boolean, e: Entry? = null): PendingIntent? {
+    private fun pending(context: Context, id: Int, create: Boolean, e: AlertEntry? = null): PendingIntent? {
         val intent = Intent(context, AlertReceiver::class.java)
         if (e != null) intent.putExtra("id", e.id).putExtra("title", e.title).putExtra("text", e.text)
         val flags = PendingIntent.FLAG_IMMUTABLE or if (create) PendingIntent.FLAG_UPDATE_CURRENT else PendingIntent.FLAG_NO_CREATE

@@ -57,7 +57,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 import java.time.ZonedDateTime
 
 /**
@@ -84,7 +84,7 @@ class ScreenshotTest {
     }
 
     private val foods by lazy { FoodData.load(ApplicationProvider.getApplicationContext(), Network::name) }
-    private val friday = LocalDate.of(2026, 12, 18)
+    private val friday = Day(2026, 12, 18)
     private fun food(name: String) = foods.single { it.name == name }.key
 
     /** The screen for [q]; unless [means] says otherwise with the train and the walks, as most of these routes cross the valley. */

@@ -58,13 +58,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 
-/** The frame: the title with the time of the report, three tabs (the route, the map, what is open), and the permissions. */
+/** The app on Android: the location and notification permissions, then the [AppFrame]. */
 @Composable
 fun App(ui: Ui, act: UiActions, startTab: Int = 0, statusSection: Int = 0, map: MapAssets? = null) {
     val context = LocalContext.current
-    var tab by rememberSaveable { mutableIntStateOf(startTab) }
-    // The map keeps where it looks while you are in the other tabs.
-    val mapState = rememberSaveable(saver = MapState.Saver) { MapState() }
     // Denied for good (asked twice, or "don't ask again"): Android shows no dialog any more, so the app's settings open.
     // Choosing the approximate location at first is no such denial; asking for the precise one after it is.
     var upgrade by remember { mutableStateOf(false) }
@@ -92,71 +89,7 @@ fun App(ui: Ui, act: UiActions, startTab: Int = 0, statusSection: Int = 0, map: 
         upgrade = ui.gpsAllowed
         askGps.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
     }
-    Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
-        topBar = { TopBar(ui, act) },
-        bottomBar = { BottomBar(tab) { tab = it } },
-    ) { pad ->
-        // On a tablet or a phone on its side the content keeps a readable width; the map takes it all.
-        Box(Modifier.padding(pad).fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-            if (tab == 1) MapScreen(ui, map, act, askGps = gps, showNavi = { tab = 0 }, state = mapState)
-            else Box(Modifier.widthIn(max = 640.dp)) {
-                when (tab) {
-                    0 -> NaviScreen(ui, act, askGps = gps, askAlerts = alerts, showStatus = { tab = 2 }, heightAt = { p -> map?.terrain?.heightAt(p) })
-                    else -> StatusScreen(ui, statusSection, onGoTo = { key -> act.update { it.copy(goal = key) }; tab = 0 })
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TopBar(ui: Ui, act: UiActions) {
-    Column {
-        TopAppBar(
-            colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background),
-            title = {
-                Column {
-                    Text("Aletsch Navi", style = MaterialTheme.typography.titleLarge)
-                    Text(stampText(ui), style = MaterialTheme.typography.labelMedium.merge(Tabular), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            actions = {
-                IconButton(onClick = act::refresh, enabled = !ui.loading) {
-                    if (ui.loading) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    else Icon(Icons.Default.Refresh, contentDescription = "Aktualisieren")
-                }
-            },
-        )
-        Hair()
-    }
-}
-
-/** Three tabs under a hairline; the chosen one black, with a bar along the top of it. */
-@Composable
-private fun BottomBar(tab: Int, onTab: (Int) -> Unit) {
-    val ink = MaterialTheme.colorScheme.onSurface
-    Column(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background)) {
-        Hair()
-        Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).height(64.dp)) {
-            listOf(Triple("Navi", AppIcons.Route, 0), Triple("Karte", AppIcons.Map, 1), Triple("Status", AppIcons.Mountains, 2)).forEach { (label, icon, i) ->
-                val on = tab == i
-                Column(
-                    Modifier.weight(1f).fillMaxHeight().selectable(selected = on, role = Role.Tab, onClick = { onTab(i) }),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                ) {
-                    Box(Modifier.width(56.dp).height(3.dp).background(if (on) ink else Color.Transparent))
-                    Spacer(Modifier.height(9.dp))
-                    Icon(icon, null, Modifier.size(24.dp), tint = if (on) ink else MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(
-                        label, Modifier.padding(top = 3.dp),
-                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium),
-                        color = if (on) ink else MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-            }
-        }
-    }
+    AppFrame(ui, act, askGps = gps, askAlerts = alerts, startTab = startTab, statusSection = statusSection, map = map)
 }
 
 internal fun openAppSettings(context: Context) {
