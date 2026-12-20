@@ -97,6 +97,7 @@ jobs:
           shot 03_karte -tab 1
           shot 04_status -tab 2
           shot 05_status_pisten -tab 2 -section 1
+          shot 08_freeride -tab 1 -freeride BH\>BA -freeride.accepted YES
           xcrun simctl ui "$UDID" appearance dark || true
           shot 06_karte_dunkel -tab 1
           shot 07_navi_dunkel -tab 0

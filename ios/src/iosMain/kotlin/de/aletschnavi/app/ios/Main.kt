@@ -5,12 +5,18 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.window.ComposeUIViewController
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.aletschnavi.app.ui.AletschTheme
 import de.aletschnavi.app.ui.AppFrame
 import de.aletschnavi.app.ui.AppModel
+import de.aletschnavi.app.ui.MapState
+import de.aletschnavi.app.map.Danger
+import de.aletschnavi.app.map.FreerideTap
+import de.aletschnavi.app.map.Proj
+import de.aletschnavi.app.nav.Network
 import kotlinx.coroutines.flow.drop
 import platform.Foundation.NSProcessInfo
 import platform.UIKit.UIViewController
@@ -40,6 +46,16 @@ fun IosApp() {
         val start = Launch.value("start")
         model.update { it.copy(goal = goal, start = if (start == null) it.start else start.takeUnless { s -> s == "gps" }) }
     }
+    // Started with "-freeride BH>BA" (a picture of the build): freeride from the one station to the other, danger 2.
+    val mapState = rememberSaveable(saver = MapState.Saver) { MapState() }
+    LaunchedEffect(mapState) {
+        val (from, to) = Launch.value("freeride")?.split(">")?.takeIf { it.size == 2 } ?: return@LaunchedEffect
+        val at = Network.BY_KEY[from]?.points?.firstOrNull() ?: return@LaunchedEffect
+        mapState.danger = Danger.MODERATE
+        mapState.set(FreerideTap.Start(Proj.x(at), Proj.y(at), Network.name(from)))
+        mapState.set(FreerideTap.Goal("S:$to", Network.name(to)))
+        mapState.freeride = true
+    }
     AppFrame(
         ui, model,
         askGps = host::askGps,
@@ -47,6 +63,7 @@ fun IosApp() {
         startTab = Launch.value("tab")?.toIntOrNull() ?: 0,
         statusSection = Launch.value("section")?.toIntOrNull() ?: 0,
         map = map,
+        mapState = mapState,
     )
 }
 

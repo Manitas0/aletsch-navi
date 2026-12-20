@@ -50,10 +50,10 @@ import androidx.compose.ui.unit.dp
 fun AppFrame(
     ui: Ui, act: UiActions, askGps: () -> Unit, askAlerts: () -> Unit,
     startTab: Int = 0, statusSection: Int = 0, map: MapAssets? = null,
+    // The map keeps where it looks while you are in the other tabs.
+    mapState: MapState = rememberSaveable(saver = MapState.Saver) { MapState() },
 ) {
     var tab by rememberSaveable { mutableIntStateOf(startTab) }
-    // The map keeps where it looks while you are in the other tabs.
-    val mapState = rememberSaveable(saver = MapState.Saver) { MapState() }
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
         topBar = { TopBar(ui, act) },
