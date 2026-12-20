@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="de.aletschnavi.app.ios.IosTest" tests="3" skipped="0" failures="0" errors="0" timestamp="2026-12-20T17:01:41.109Z" hostname="sjc20-bb713-d35494b8-12fd-4fb6-abb2-792ce7d7c972-2294518A9F04.local" time="228.315">
+  <properties/>
+  <testcase name="computesWhatAndroidComputes[iosSimulatorArm64]" classname="de.aletschnavi.app.ios.IosTest" time="9.364"/>
+  <testcase name="loadsTheAppFiles[iosSimulatorArm64]" classname="de.aletschnavi.app.ios.IosTest" time="3.168"/>
+  <testcase name="findsTheSameRoutesAsTheWidget[iosSimulatorArm64]" classname="de.aletschnavi.app.ios.IosTest" time="215.748"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

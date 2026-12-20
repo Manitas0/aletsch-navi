@@ -1,0 +1,88 @@
+Downloading https://services.gradle.org/distributions/gradle-8.14.3-bin.zip
+.............10%.............20%.............30%.............40%.............50%.............60%.............70%.............80%.............90%..............100%
+
+Welcome to Gradle 8.14.3!
+
+Here are the highlights of this release:
+ - Java 24 support
+ - GraalVM Native Image toolchain selection
+ - Enhancements to test reporting
+ - Build Authoring improvements
+
+For more details see https://docs.gradle.org/8.14.3/release-notes.html
+
+Starting a Gradle Daemon (subsequent builds will be faster)
+> Task :kmpPartiallyResolvedDependenciesChecker
+> Task :checkKotlinGradlePluginConfigurationErrors SKIPPED
+> Task :downloadKotlinNativeDistribution
+Kotlin/Native bundle directory /Users/runner/.konan/kotlin-native-prebuilt-macos-aarch64-2.2.21 is not empty. Native bundle files will be overwritten.
+Downloading native dependencies (LLVM, sysroot etc). This is a one-time action performed only on the first run of the compiler.
+Downloading dependency https://download.jetbrains.com/kotlin/native/resources/llvm/19-aarch64-macos/llvm-19-aarch64-macos-essentials-79.tar.gz to /Users/runner/.konan/dependencies/cache/llvm-19-aarch64-macos-essentials-79.tar.gz
+Done.
+Extracting dependency: /Users/runner/.konan/dependencies/cache/llvm-19-aarch64-macos-essentials-79.tar.gz into /Users/runner/.konan/dependencies
+Downloading dependency https://download.jetbrains.com/kotlin/native/libffi-3.3-1-macos-arm64.tar.gz to /Users/runner/.konan/dependencies/cache/libffi-3.3-1-macos-arm64.tar.gz
+Done.
+Extracting dependency: /Users/runner/.konan/dependencies/cache/libffi-3.3-1-macos-arm64.tar.gz into /Users/runner/.konan/dependencies
+
+> Task :convertXmlValueResourcesForAppleMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForAppleMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForAppleMain NO-SOURCE
+> Task :generateResourceAccessorsForAppleMain SKIPPED
+> Task :convertXmlValueResourcesForCommonMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForCommonMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForCommonMain NO-SOURCE
+> Task :generateResourceAccessorsForCommonMain SKIPPED
+> Task :convertXmlValueResourcesForIosMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForIosMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForIosMain NO-SOURCE
+> Task :generateResourceAccessorsForIosMain SKIPPED
+> Task :convertXmlValueResourcesForIosSimulatorArm64Main NO-SOURCE
+> Task :copyNonXmlValueResourcesForIosSimulatorArm64Main NO-SOURCE
+> Task :prepareComposeResourcesTaskForIosSimulatorArm64Main NO-SOURCE
+> Task :generateResourceAccessorsForIosSimulatorArm64Main SKIPPED
+> Task :convertXmlValueResourcesForNativeMain NO-SOURCE
+> Task :copyNonXmlValueResourcesForNativeMain NO-SOURCE
+> Task :prepareComposeResourcesTaskForNativeMain NO-SOURCE
+> Task :generateResourceAccessorsForNativeMain SKIPPED
+> Task :generateActualResourceCollectorsForIosSimulatorArm64Main SKIPPED
+> Task :generateComposeResClass SKIPPED
+> Task :generateExpectResourceCollectorsForCommonMain SKIPPED
+> Task :compileKotlinIosSimulatorArm64
+> Task :convertXmlValueResourcesForAppleTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForAppleTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForAppleTest NO-SOURCE
+> Task :generateResourceAccessorsForAppleTest SKIPPED
+> Task :convertXmlValueResourcesForCommonTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForCommonTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForCommonTest NO-SOURCE
+> Task :generateResourceAccessorsForCommonTest SKIPPED
+> Task :convertXmlValueResourcesForIosSimulatorArm64Test NO-SOURCE
+> Task :copyNonXmlValueResourcesForIosSimulatorArm64Test NO-SOURCE
+> Task :prepareComposeResourcesTaskForIosSimulatorArm64Test NO-SOURCE
+> Task :generateResourceAccessorsForIosSimulatorArm64Test SKIPPED
+> Task :convertXmlValueResourcesForIosTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForIosTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForIosTest NO-SOURCE
+> Task :generateResourceAccessorsForIosTest SKIPPED
+> Task :convertXmlValueResourcesForNativeTest NO-SOURCE
+> Task :copyNonXmlValueResourcesForNativeTest NO-SOURCE
+> Task :prepareComposeResourcesTaskForNativeTest NO-SOURCE
+> Task :generateResourceAccessorsForNativeTest SKIPPED
+> Task :iosSimulatorArm64ResolveResourcesFromDependencies
+> Task :assembleIosSimulatorArm64MainResources
+> Task :iosSimulatorArm64ResolveSelfResourcesCopyHierarchicalMultiplatformResources
+> Task :iosSimulatorArm64AggregateResources
+> Task :iosSimulatorArm64ProcessResources
+> Task :iosSimulatorArm64MainKlibrary
+> Task :writePaths
+
+> Task :compileTestKotlinIosSimulatorArm64
+w: file:///Users/runner/work/aletsch-navi/aletsch-navi/app/src/test/java/de/aletschnavi/app/parity/Parity.kt:86:21 'when' is exhaustive so 'else' is redundant here.
+
+> Task :assembleIosSimulatorArm64TestResources
+> Task :copyTestComposeResourcesForIosSimulatorArm64
+> Task :linkDebugTestIosSimulatorArm64
+> Task :iosSimulatorArm64Test
+
+BUILD SUCCESSFUL in 7m 41s
+14 actionable tasks: 14 executed
