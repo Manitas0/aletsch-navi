@@ -5,6 +5,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import de.aletschnavi.app.data.FoodData
@@ -107,7 +109,10 @@ class ScreenshotTest {
     private fun mapShot(
         name: String, ui: Ui, lat: Double, lon: Double, dpPerM: Float, pick: Pick? = null, dark: Boolean = false,
         state: (Float) -> MapState = { density -> MapState(Proj.x(lon), Proj.y(lat), dpPerM * density) }, waitFor: String? = null,
+        height: Int? = null, then: (() -> Unit)? = null,
     ) {
+        // The map of a phone: the screen less the status bar, the title and the tabs.
+        height?.let { RuntimeEnvironment.setQualifiers("w411dp-h${it}dp-xhdpi") }
         if (dark) RuntimeEnvironment.setQualifiers("+night")
         val density = RuntimeEnvironment.getApplication().resources.displayMetrics.density
         rule.setContent {
@@ -118,6 +123,7 @@ class ScreenshotTest {
             }
         }
         waitFor?.let { text -> rule.waitUntil(20_000) { rule.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty() } }
+        then?.let { it(); rule.waitForIdle() }
         rule.onRoot().captureRoboImage("build/shots/$name.png")
     }
 
@@ -176,7 +182,21 @@ class ScreenshotTest {
                 MapState(Proj.x(8.0915), Proj.y(46.4215), 0.28f * d, freeride = true, danger = Danger.MODERATE,
                     startX = Proj.x(eh), startY = Proj.y(eh), startName = "Eggishorn", goal = "S:FL")
             },
-            waitFor = "auf Pisten",
+            waitFor = "abseits kaum",
+        )
+    }
+
+    /** The same panel opened, on a phone: the levels, what a tap may set, the variants and every note, scrolling within. */
+    @Test fun freerideOpen() {
+        val bh = Network.BY_KEY.getValue("BH").points.first()
+        mapShot(
+            "35_freeride_open", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f, height = 640,
+            state = { d ->
+                MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.MODERATE,
+                    startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", goal = "S:BA", editGoal = true)
+            },
+            waitFor = "m abwärts",
+            then = { rule.onNodeWithContentDescription("Mehr zeigen").performClick() },
         )
     }
 
@@ -184,7 +204,7 @@ class ScreenshotTest {
     @Test fun freerideChooseGoal() {
         val bh = Network.BY_KEY.getValue("BH").points.first()
         mapShot(
-            "33_freeride_choose_goal", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f,
+            "33_freeride_choose_goal", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f, height = 640,
             state = { d ->
                 MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.MODERATE,
                     startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", editGoal = true)
@@ -198,7 +218,7 @@ class ScreenshotTest {
         val mf = Network.BY_KEY.getValue("MF").points.first()
         val goal = FreerideTap.point(Proj.x(8.05804), Proj.y(46.38953))
         mapShot(
-            "34_freeride_point_goal", ui(Query(), now = 630), lat = 46.3900, lon = 8.0480, dpPerM = 0.13f,
+            "34_freeride_point_goal", ui(Query(), now = 630), lat = 46.3900, lon = 8.0480, dpPerM = 0.13f, height = 640,
             state = { d ->
                 MapState(Proj.x(8.0480), Proj.y(46.3900), 0.13f * d, freeride = true, danger = Danger.MODERATE,
                     startX = Proj.x(mf), startY = Proj.y(mf), startName = "Bergstation Lift E", goal = goal, goalName = "Punkt auf 1977 m", editGoal = true)

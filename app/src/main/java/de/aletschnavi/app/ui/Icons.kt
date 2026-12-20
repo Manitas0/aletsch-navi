@@ -409,6 +409,34 @@ object AppIcons {
         }
     }
 
+    val ExpandLess: ImageVector by lazy {
+        materialIcon(name = "ExpandLess") {
+            materialPath {
+                moveTo(12.0f, 8.0f)
+                lineToRelative(-6.0f, 6.0f)
+                lineToRelative(1.41f, 1.41f)
+                lineTo(12.0f, 10.83f)
+                lineToRelative(4.59f, 4.58f)
+                lineTo(18.0f, 14.0f)
+                close()
+            }
+        }
+    }
+
+    val ChevronRight: ImageVector by lazy {
+        materialIcon(name = "ChevronRight") {
+            materialPath {
+                moveTo(10.0f, 6.0f)
+                lineTo(8.59f, 7.41f)
+                lineTo(13.17f, 12.0f)
+                lineToRelative(-4.58f, 4.59f)
+                lineTo(10.0f, 18.0f)
+                lineToRelative(6.0f, -6.0f)
+                close()
+            }
+        }
+    }
+
     val Clock: ImageVector by lazy {
         materialIcon(name = "Clock") {
             materialPath {

@@ -33,6 +33,7 @@ Braucht Android 8.0 oder neuer.
   - Die Karte ist in der App gespeichert und braucht kein Internet; nur der Statusbericht wird geladen. Das Relief kommt aus dem Höhenmodell swissALTI3D.
 - **Freeride (experimentell)**: Linien abseits der Pisten, nur aus dem Gelände gerechnet.
   - Hangneigungen über 30°, 35°, 40° und 45° farbig auf der Karte, Wildruhezonen und Schutzgebiete rot umrandet.
+  - Das Freeride-Feld ist klein, damit die Karte frei bleibt: Stufe, Start und Ziel, Länge und steilste Stelle. Mit dem Pfeil (oder nach oben ziehen) zeigt es alles: Stufen, Varianten, alle Hinweise.
   - Lawinenstufe aus dem Bulletin wählen. Start und Ziel stehen im Freeride-Feld als zwei Tafeln, weiss der Start, gelb das Ziel. Die schwarz umrandete Tafel ist die, die der nächste Tipp auf die Karte setzt; ein Tipp auf eine Tafel wählt sie. Nach dem Start ist das Ziel dran.
   - Als Start: ein Lift (seine Bergstation), eine Station, ein Punkt im Gelände oder dein Standort. Als Ziel: eine Station, eine Piste (irgendwo auf ihr), ein Lift (seine Talstation) oder ein Punkt; das Ziel muss tiefer liegen als der Start.
   - Die Linie führt nur abwärts (nie mehr als 3 m über ihren tiefsten Punkt davor), nie über die Grenze der Stufe (1: 40°, 2: 35°, 3: 30°; ab Stufe 4 keine Linie) und hält 20 m Abstand zu steilerem Gelände. Schutzgebiete, Seen und Häuser meidet sie, Wald ist langsamer.

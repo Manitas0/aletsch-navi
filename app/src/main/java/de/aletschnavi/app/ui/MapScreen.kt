@@ -1,5 +1,12 @@
 package de.aletschnavi.app.ui
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.draggable
+import androidx.compose.foundation.gestures.rememberDraggableState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.runtime.withFrameNanos
@@ -385,6 +392,8 @@ fun MapScreen(
     var shown by remember { mutableIntStateOf(0) }
     /** Where the freeride panel begins, in pixels from the top of the map: the lines are shown above it. */
     var panelTop by remember { mutableIntStateOf(0) }
+    /** The freeride panel opened to all it says; small, it leaves the map free. */
+    var panelOpen by rememberSaveable { mutableStateOf(false) }
     var mapTop by remember { mutableFloatStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
     fun goalPoints(goal: String?): List<Pair<Float, Float>> = when {
@@ -431,7 +440,7 @@ fun MapScreen(
         val left = 28 * density
         val right = 88 * density
         val top = 28 * density
-        val above = (panelTop.takeIf { it > 0 }?.toFloat() ?: area.height * 0.55f) - 20 * density
+        val above = (panelTop.takeIf { it > 0 }?.toFloat() ?: area.height * 0.55f) - 64 * density
         val s = min((area.width - left - right) / max(60f, xs.max() - xs.min()), (above - top) / max(60f, ys.max() - ys.min()))
             .coerceAtMost(0.8f * density)
         // The middle of the lines in the middle of that part, not of the whole map.
@@ -494,9 +503,11 @@ fun MapScreen(
                             val y = cy + (p.y - this.size.height / 2f) / scale
                             val tol = 22.dp.toPx() / scale
                             if (state.freeride) {
-                                // The plate marked in the panel, start or goal, is what this tap sets.
+                                // The plate marked in the panel, start or goal, is what this tap sets; the panel closes
+                                // to show the line.
                                 val hit = Live.pick(x, y, tol, null, emptyList(), pickLifts, pickPistes)
                                 state.set(freerideTap(hit, state.editGoal, x, y, map.terrain))
+                                panelOpen = false
                             } else {
                                 // Places to eat count only where the map shows them.
                                 val foods = if (scale / density >= FOOD_DP_PER_M) foodsNow else emptyList()
@@ -729,13 +740,17 @@ fun MapScreen(
         // Below: what was tapped, or the legend; to the right the buttons.
         Column(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(12.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
-                if (picked == null && !state.freeride) Legend(c, trail.blue, if (cx.isNaN()) 0f else scale / density, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
+                when {
+                    state.freeride -> FreerideLegend(c, Modifier.weight(1f))
+                    picked == null -> Legend(c, trail.blue, if (cx.isNaN()) 0f else scale / density, Modifier.weight(1f))
+                    else -> Spacer(Modifier.weight(1f))
+                }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // On, freeride has its panel with its own close: the switch is only there to turn it on.
                     if (map.terrain != null && !state.freeride) FreerideToggle(on = false) {
                         when {
                             state.freeride -> state.freeride = false
-                            accepted -> { picked = null; state.editGoal = !state.startX.isNaN(); state.freeride = true }
+                            accepted -> { picked = null; panelOpen = false; state.editGoal = !state.startX.isNaN(); state.freeride = true }
                             else -> asking = true
                         }
                     }
@@ -772,6 +787,8 @@ fun MapScreen(
                     c,
                     onMyPosition = { me?.let { (x, y) -> state.set(FreerideTap.Start(x, y, "Dein Standort")) } },
                     onClose = { state.freeride = false },
+                    maxOpen = with(LocalDensity.current) { (area.height * 0.6f).toDp() },
+                    open = panelOpen, onOpen = { panelOpen = it },
                     modifier = Modifier.onGloballyPositioned { panelTop = (it.positionInRoot().y - mapTop).roundToInt() },
                 )
             } else picked?.let { p ->
@@ -781,7 +798,7 @@ fun MapScreen(
         }
     }
     if (asking) FreerideNotice(
-        onAccept = { prefs.edit { putBoolean("accepted", true) }; accepted = true; asking = false; picked = null; state.editGoal = !state.startX.isNaN(); state.freeride = true },
+        onAccept = { prefs.edit { putBoolean("accepted", true) }; accepted = true; asking = false; picked = null; panelOpen = false; state.editGoal = !state.startX.isNaN(); state.freeride = true },
         onDismiss = { asking = false },
     )
 }
@@ -1089,139 +1106,228 @@ private fun FreerideNotice(onAccept: () -> Unit, onDismiss: () -> Unit) {
     )
 }
 
-/** Freeride: the danger of the day, start and goal, and the line found, or why there is none. */
+/**
+ * Freeride: the danger of the day, start and goal, and the line found, or why there is none.
+ *
+ * Small by default, so that the map stays free to tap: the title with the level, start and goal side by side, and one
+ * or two lines on the line found. Opened (by the arrow, a drag up, or a tap on the summary), it shows the levels to
+ * choose, what a tap may set, the variants and all notes, at most [maxOpen] high and scrolling within.
+ */
 @Composable
 private fun FreeridePanel(
     state: MapState, result: FreerideResult?, shown: Int, onShow: (Int) -> Unit, busy: Boolean, canUseMe: Boolean, runsNote: String?,
-    c: MapColors, onMyPosition: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
+    c: MapColors, onMyPosition: () -> Unit, onClose: () -> Unit, maxOpen: Dp, open: Boolean, onOpen: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val uri = LocalUriHandler.current
     val ink = MaterialTheme.colorScheme.onSurface
+    var drag by remember { mutableFloatStateOf(0f) }
+    val lines = result as? FreerideResult.Lines
+    val l = lines?.all?.getOrNull(shown.coerceIn(0, lines.all.size - 1))
     Surface(
         shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(8.dp)),
+        modifier = modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(8.dp)).animateContentSize(),
     ) {
-        Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 14.dp)) {
+        Column(Modifier.padding(start = 14.dp, end = 4.dp, bottom = 12.dp)) {
+            // The handle: drag up to open, down to close.
+            Column(
+                Modifier.fillMaxWidth().padding(end = 10.dp).draggable(
+                    orientation = Orientation.Vertical, state = rememberDraggableState { drag += it },
+                    onDragStopped = { if (drag < -24f) onOpen(true) else if (drag > 24f) onOpen(false); drag = 0f },
+                ),
+                horizontalAlignment = Alignment.CenterHorizontally,
+            ) {
+                Box(Modifier.padding(top = 6.dp).size(36.dp, 4.dp).background(MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(2.dp)))
+            }
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Freeride", style = MaterialTheme.typography.titleLarge)
-                Spacer(Modifier.width(10.dp))
+                Spacer(Modifier.width(8.dp))
                 Text(
-                    "experimentell", Modifier.border(1.dp, LocalTrail.current.soon, RoundedCornerShape(2.dp)).padding(horizontal = 6.dp, vertical = 1.dp),
-                    style = MaterialTheme.typography.labelMedium, color = LocalTrail.current.soon,
+                    "experimentell", Modifier.border(1.dp, LocalTrail.current.soon, RoundedCornerShape(2.dp)).padding(horizontal = 5.dp, vertical = 1.dp),
+                    style = MaterialTheme.typography.labelSmall, color = LocalTrail.current.soon,
                 )
                 Spacer(Modifier.weight(1f))
+                // The level of the day, once chosen: a tap opens the choice.
+                state.danger?.let { d ->
+                    Surface(
+                        onClick = { onOpen(true) }, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline),
+                        modifier = Modifier.semantics { contentDescription = "Lawinenstufe ${d.label}, ändern" },
+                    ) {
+                        Row(Modifier.heightIn(min = 32.dp).padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                            DangerSquare(d)
+                            Spacer(Modifier.width(6.dp))
+                            Text("Stufe " + if (d == Danger.HIGH) "4+" else "${d.level}", style = MaterialTheme.typography.labelLarge.merge(Tabular))
+                        }
+                    }
+                }
+                IconButton(onClick = { onOpen(!open) }) {
+                    Icon(if (open) AppIcons.ExpandMore else AppIcons.ExpandLess, contentDescription = if (open) "Weniger zeigen" else "Mehr zeigen")
+                }
                 IconButton(onClick = onClose) { Icon(Icons.Default.Close, contentDescription = "Freeride beenden") }
             }
-            Column(Modifier.padding(end = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Lawinengefahr heute", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
-                    TextButton(onClick = { uri.openUri("https://whiterisk.ch/de/conditions") }, colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
-                        Text("Bulletin", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
-                // The levels in the colours of the European danger scale, as the bulletin shows them.
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Danger.entries.forEach { d ->
-                        val on = state.danger == d
-                        Surface(
-                            onClick = { state.danger = d }, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(if (on) 2.dp else 1.dp, if (on) ink else MaterialTheme.colorScheme.outline),
-                            modifier = Modifier.weight(1f).semantics { selected = on; contentDescription = "Gefahrenstufe ${d.label}" },
-                        ) {
-                            Row(Modifier.heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
-                                Box(Modifier.size(14.dp).background(dangerColor(d), RoundedCornerShape(2.dp)).border(1.dp, Color.Black.copy(alpha = 0.3f), RoundedCornerShape(2.dp)))
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    if (d == Danger.HIGH) "4+" else "${d.level}",
-                                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium).merge(Tabular),
-                                )
-                            }
+            Column(
+                Modifier.padding(end = 10.dp).then(if (open) Modifier.heightIn(max = maxOpen).verticalScroll(rememberScrollState()) else Modifier),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                // The levels: always until one is chosen, else when open.
+                if (state.danger == null || open) {
+                    if (open) Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Lawinengefahr heute", Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                        TextButton(onClick = { uri.openUri("https://whiterisk.ch/de/conditions") }, colors = ButtonDefaults.textButtonColors(contentColor = ink)) {
+                            Text("Bulletin", style = MaterialTheme.typography.labelLarge)
                         }
                     }
+                    DangerChoice(state.danger) { state.danger = it }
+                    if (state.danger == null) Text(
+                        "Wähle die Stufe aus dem Lawinenbulletin von heute.", style = MaterialTheme.typography.bodySmall, color = LocalTrail.current.soon,
+                    )
                 }
-                // Start and goal as on a signpost: the white plate where it begins, the yellow one where it goes. The
-                // marked plate is what the next tap on the map sets; a tap on a plate marks it.
-                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Start and goal side by side: white where it begins, yellow where it goes. The framed one is what the
+                // next tap on the map sets; a tap on a plate frames it, and closes the panel to free the map.
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     EndPlate(
                         "Start", state.startName.takeIf { !state.startX.isNaN() }, marked = !state.editGoal, goal = false,
-                        onClick = { state.editGoal = false }, modifier = Modifier.weight(1f),
+                        onClick = { state.editGoal = false; onOpen(false) }, modifier = Modifier.weight(1f),
                     )
-                    if (canUseMe) {
-                        Spacer(Modifier.width(8.dp))
-                        Surface(
-                            onClick = onMyPosition, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
-                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.size(44.dp),
-                        ) {
-                            Box(contentAlignment = Alignment.Center) { Icon(AppIcons.MyLocation, contentDescription = "Start bei meinem Standort", Modifier.size(20.dp)) }
-                        }
+                    EndPlate(
+                        "Ziel", state.goal?.let { g -> state.goalName.ifBlank { goalLabel(g) } }, marked = state.editGoal, goal = true,
+                        onClick = { state.editGoal = true; onOpen(false) }, modifier = Modifier.weight(1f),
+                    )
+                    if (canUseMe) Surface(
+                        onClick = onMyPosition, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.size(46.dp),
+                    ) {
+                        Box(contentAlignment = Alignment.Center) { Icon(AppIcons.MyLocation, contentDescription = "Start bei meinem Standort", Modifier.size(20.dp)) }
                     }
                 }
-                EndPlate(
-                    "Ziel", state.goal?.let { g -> state.goalName.ifBlank { goalLabel(g) } }, marked = state.editGoal, goal = true,
-                    onClick = { state.editGoal = true }, modifier = Modifier.fillMaxWidth(),
-                )
+                // What the next tap sets: short when closed; open, also what it may be.
                 Text(
                     when {
-                        !state.editGoal && state.startX.isNaN() -> "Tippe auf die Karte für den Start: ein Lift (seine Bergstation), eine Station oder ein Punkt."
-                        !state.editGoal -> "Ein Tipp auf die Karte versetzt den Start. Für das Ziel tippe auf «Ziel»."
-                        state.goal == null -> "Tippe auf die Karte für das Ziel: eine Station, eine Piste, ein Lift (seine Talstation) oder ein Punkt, tiefer als der Start."
-                        else -> "Ein Tipp auf die Karte versetzt das Ziel. Für einen neuen Start tippe auf «Start»."
+                        !state.editGoal && state.startX.isNaN() -> "Tippe auf die Karte für den Start." +
+                            if (open) " Ein Lift gilt ab seiner Bergstation; sonst eine Station oder ein Punkt." else ""
+                        !state.editGoal -> "Ein Tipp auf die Karte versetzt den Start."
+                        state.goal == null -> "Tippe auf die Karte für das Ziel, tiefer als der Start." +
+                            if (open) " Eine Station, eine Piste, ein Lift (seine Talstation) oder ein Punkt." else ""
+                        else -> "Ein Tipp auf die Karte versetzt das Ziel."
                     },
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 when {
-                    state.danger == null -> Note("Wähle die Stufe aus dem Lawinenbulletin von heute.", Modifier.padding(vertical = 2.dp), mark = Mark.WARN)
+                    state.danger == null -> Unit
                     busy -> Text("Suche eine Linie …", style = MaterialTheme.typography.bodyMedium)
-                    result is FreerideResult.Lines -> {
-                        val all = result.all
+                    l != null -> {
+                        val all = lines.all
                         // Several lines: each by its number on the map and what sets it apart.
-                        if (all.size > 1) Tabs(all.mapIndexed { k, l -> "${k + 1} ${l.label}" }, shown.coerceIn(0, all.size - 1), onSelect = onShow)
-                        val l = all[shown.coerceIn(0, all.size - 1)]
-                        Text(
-                            "${km(l.length / 1000.0)}, ${l.drop.roundToInt()} m abwärts, ca. ${l.minutes} Min",
-                            Modifier.padding(top = 4.dp), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).merge(Tabular),
-                        )
-                        // Steepness off the runs, where the limit of the day holds: the runs are secured.
-                        listOfNotNull(
-                            l.maxSlope.takeIf { it > 0 }?.let { if (l.onPiste >= 50) "Steilste Stelle abseits der Pisten $it°" else "Steilste Stelle $it°" },
-                            "${l.over30.roundToInt()} m über 30°".takeIf { l.over30 >= 10 },
-                            "${(l.forest * 100).roundToInt()} % im Wald".takeIf { l.forest >= 0.1f },
-                        ).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
-                        // How much of it lies on groomed runs: honest where there is no way off them.
+                        if (all.size > 1) {
+                            if (open) Tabs(all.mapIndexed { k, x -> "${k + 1} ${x.label}" }, shown.coerceIn(0, all.size - 1), onSelect = onShow)
+                        }
+                        Row(
+                            Modifier.fillMaxWidth().clickable(onClickLabel = if (open) "Weniger zeigen" else "Mehr zeigen") { onOpen(!open) },
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                "${km(l.length / 1000.0)}, ${l.drop.roundToInt()} m abwärts, ca. ${l.minutes} Min",
+                                Modifier.weight(1f), style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold).merge(Tabular),
+                            )
+                            // Closed: the next of the lines on a tap, with its number.
+                            if (all.size > 1 && !open) OptionChip(
+                                "${shown.coerceIn(0, all.size - 1) + 1}/${all.size}", onClick = { onShow((shown + 1) % all.size) },
+                                trailing = AppIcons.ChevronRight,
+                            )
+                        }
                         val share = if (l.length > 0) l.onPiste / l.length else 0f
-                        Text(
-                            when {
-                                l.onPiste < 50 -> if (l.onClosed > 0f) "Abseits der Pisten" else "Ganz abseits der Pisten"
-                                else -> (if (share >= 0.5f) "Abseits geht es hier kaum: " else "") + metres(l.onPiste) + " auf Pisten" +
-                                    (if (l.pistes.isNotEmpty()) " (Nr. ${l.pistes.take(3).joinToString(", ")})" else "")
-                            },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = if (share >= 0.5f) LocalTrail.current.soon else MaterialTheme.colorScheme.onSurface,
-                        )
-                        // Closed runs: crossed where it must, never followed.
-                        if (l.onClosed > 0f) Note(
+                        // Closed, the one line that matters most: a closed run crossed, little off the runs, or the steepest.
+                        val crossing = if (l.onClosed > 0f)
                             (if (l.closedPistes.size == 1) "Quert die gesperrte Piste ${l.closedPistes[0]}" else if (l.closedPistes.isEmpty()) "Quert gesperrte Pisten" else "Quert gesperrte Pisten (Nr. ${l.closedPistes.take(3).joinToString(", ")})") +
-                                ": nur queren, nicht darauf fahren.",
-                            Modifier.padding(vertical = 2.dp), mark = Mark.WARN,
-                        )
-                        result.note?.let { Note(it, Modifier.padding(vertical = 2.dp), mark = Mark.WARN) }
-                        Text(
-                            "Nur mit LVS, Schaufel und Sonde. Gelände und Schnee vor Ort prüfen." +
-                                (if (l.onPiste >= 50) " Pisten sind nur in der Betriebszeit gesichert." else ""),
-                            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                                ": nur queren, nicht darauf fahren."
+                        else null
+                        val steepest = l.maxSlope.takeIf { it > 0 }?.let { if (l.onPiste >= 50) "Steilste Stelle abseits der Pisten $it°" else "Steilste Stelle $it°" }
+                        if (!open) {
+                            Text(
+                                listOfNotNull(steepest, crossing?.let { "quert gesperrte Pisten" }, "abseits kaum möglich".takeIf { share >= 0.5f }).joinToString(", "),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (crossing != null || share >= 0.5f) LocalTrail.current.soon else MaterialTheme.colorScheme.onSurface,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis,
+                            )
+                        } else {
+                            listOfNotNull(
+                                steepest,
+                                "${l.over30.roundToInt()} m über 30°".takeIf { l.over30 >= 10 },
+                                "${(l.forest * 100).roundToInt()} % im Wald".takeIf { l.forest >= 0.1f },
+                            ).takeIf { it.isNotEmpty() }?.let { Text(it.joinToString(", "), style = MaterialTheme.typography.bodyMedium) }
+                            // How much of it lies on groomed runs: honest where there is no way off them.
+                            Text(
+                                when {
+                                    l.onPiste < 50 -> if (l.onClosed > 0f) "Abseits der Pisten" else "Ganz abseits der Pisten"
+                                    else -> (if (share >= 0.5f) "Abseits geht es hier kaum: " else "") + metres(l.onPiste) + " auf Pisten" +
+                                        (if (l.pistes.isNotEmpty()) " (Nr. ${l.pistes.take(3).joinToString(", ")})" else "")
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = if (share >= 0.5f) LocalTrail.current.soon else MaterialTheme.colorScheme.onSurface,
+                            )
+                            // Closed runs: crossed where it must, never followed.
+                            crossing?.let { Note(it, Modifier.padding(vertical = 2.dp), mark = Mark.WARN) }
+                            result.note?.let { Note(it, Modifier.padding(vertical = 2.dp), mark = Mark.WARN) }
+                            Text(
+                                "Nur mit LVS, Schaufel und Sonde. Gelände und Schnee vor Ort prüfen." +
+                                    (if (l.onPiste >= 50) " Pisten sind nur in der Betriebszeit gesichert." else ""),
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
-                    result is FreerideResult.None -> Note(result.why, Modifier.padding(vertical = 2.dp), mark = Mark.BAD)
+                    result is FreerideResult.None -> Text(
+                        result.why, Modifier.clickable(onClickLabel = "Mehr zeigen") { onOpen(true) },
+                        style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.error,
+                        maxLines = if (open) Int.MAX_VALUE else 3, overflow = TextOverflow.Ellipsis,
+                    )
                 }
                 // Without the report of today, or after hours, no run counts as secured: a line may then find no way where only
                 // a run leads down.
-                if (runsNote != null && result != null) Text(runsNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (open && runsNote != null && result != null) Text(runsNote, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        }
+    }
+}
+
+/** The four levels in the colours of the European danger scale, as the bulletin shows them. */
+@Composable
+private fun DangerChoice(chosen: Danger?, onChoose: (Danger) -> Unit) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        Danger.entries.forEach { d ->
+            val on = chosen == d
+            Surface(
+                onClick = { onChoose(d) }, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(if (on) 2.dp else 1.dp, if (on) ink else MaterialTheme.colorScheme.outline),
+                modifier = Modifier.weight(1f).semantics { selected = on; contentDescription = "Gefahrenstufe ${d.label}" },
+            ) {
+                Row(Modifier.heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+                    DangerSquare(d)
+                    Spacer(Modifier.width(8.dp))
+                    Text(
+                        if (d == Danger.HIGH) "4+" else "${d.level}",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = if (on) FontWeight.Bold else FontWeight.Medium).merge(Tabular),
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DangerSquare(d: Danger) =
+    Box(Modifier.size(14.dp).background(dangerColor(d), RoundedCornerShape(2.dp)).border(1.dp, Color.Black.copy(alpha = 0.3f), RoundedCornerShape(2.dp)))
+
+/** In freeride, the map's own legend: the classes of slope, the protected areas, and whose ground it is. */
+@Composable
+private fun FreerideLegend(c: MapColors, modifier: Modifier) {
+    Column(modifier) {
+        MapBox {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 7.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 SlopeLegend(c)
-                Text(
-                    "Gelände © swisstopo, Schutzgebiete © BAFU, Pro Natura", style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+                Text("Gelände © swisstopo, Schutzgebiete © BAFU, Pro Natura", style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp), color = c.soft)
             }
         }
     }
@@ -1255,11 +1361,11 @@ private fun EndPlate(label: String, name: String?, marked: Boolean, goal: Boolea
             contentDescription = "$label: " + (name ?: "noch nicht gewählt") + if (marked) ", der nächste Tipp auf die Karte setzt ihn" else ""
         },
     ) {
-        Row(Modifier.heightIn(min = 44.dp).padding(start = 12.dp, end = if (goal) 26.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(label, Modifier.width(40.dp), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.7f))
+        Column(Modifier.heightIn(min = 46.dp).padding(start = 10.dp, end = if (goal) 24.dp else 10.dp, top = 5.dp, bottom = 5.dp), verticalArrangement = Arrangement.Center) {
+            Text(label, style = MaterialTheme.typography.labelSmall, color = fg.copy(alpha = 0.7f), maxLines = 1)
             Text(
-                name ?: if (marked) "Tippe auf die Karte" else "noch nicht gewählt", Modifier.weight(1f),
-                style = MaterialTheme.typography.titleSmall.copy(fontWeight = if (name != null) FontWeight.Bold else FontWeight.Normal),
+                name ?: if (marked) "Tippe auf die Karte" else "noch offen",
+                style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (name != null) FontWeight.Bold else FontWeight.Normal),
                 color = if (name != null) fg else fg.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
             )
         }
