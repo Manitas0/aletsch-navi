@@ -47,6 +47,7 @@ import de.aletschnavi.app.ui.MapState
 import de.aletschnavi.app.map.Terrain
 import de.aletschnavi.app.map.Zone
 import de.aletschnavi.app.map.Danger
+import de.aletschnavi.app.map.FreerideTap
 import androidx.compose.ui.test.hasText
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -176,6 +177,33 @@ class ScreenshotTest {
                     startX = Proj.x(eh), startY = Proj.y(eh), startName = "Eggishorn", goal = "S:FL")
             },
             waitFor = "auf Pisten",
+        )
+    }
+
+    /** Freeride with the start set on the Bettmerhorn: the goal is marked, and the panel says what a tap may set. */
+    @Test fun freerideChooseGoal() {
+        val bh = Network.BY_KEY.getValue("BH").points.first()
+        mapShot(
+            "33_freeride_choose_goal", ui(Query(), now = 630), lat = 46.4005, lon = 8.0700, dpPerM = 0.13f,
+            state = { d ->
+                MapState(Proj.x(8.0700), Proj.y(46.4005), 0.13f * d, freeride = true, danger = Danger.MODERATE,
+                    startX = Proj.x(bh), startY = Proj.y(bh), startName = "Bergstation Lift M", editGoal = true)
+            },
+            waitFor = "für das Ziel",
+        )
+    }
+
+    /** Freeride from the Moosfluh to a point on the slope above Bettmeralp: the goal as a yellow mark, the line to it. */
+    @Test fun freeridePointGoal() {
+        val mf = Network.BY_KEY.getValue("MF").points.first()
+        val goal = FreerideTap.point(Proj.x(8.05804), Proj.y(46.38953))
+        mapShot(
+            "34_freeride_point_goal", ui(Query(), now = 630), lat = 46.3900, lon = 8.0480, dpPerM = 0.13f,
+            state = { d ->
+                MapState(Proj.x(8.0480), Proj.y(46.3900), 0.13f * d, freeride = true, danger = Danger.MODERATE,
+                    startX = Proj.x(mf), startY = Proj.y(mf), startName = "Bergstation Lift E", goal = goal, goalName = "Punkt auf 1977 m", editGoal = true)
+            },
+            waitFor = "m abwärts",
         )
     }
 

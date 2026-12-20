@@ -1,5 +1,8 @@
 package de.aletschnavi.app.ui
 
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
@@ -18,6 +21,8 @@ import androidx.compose.ui.unit.IntOffset
 import de.aletschnavi.app.map.Danger
 import de.aletschnavi.app.map.Freeride
 import de.aletschnavi.app.map.FreerideResult
+import de.aletschnavi.app.map.FreerideTap
+import de.aletschnavi.app.map.freerideTap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlin.math.roundToInt
@@ -153,28 +158,47 @@ class MapAssets(
 class MapState(
     cx: Float = Float.NaN, cy: Float = Float.NaN, scale: Float = Float.NaN, follow: Boolean = false,
     freeride: Boolean = false, danger: Danger? = null, startX: Float = Float.NaN, startY: Float = Float.NaN, startName: String = "",
-    goal: String? = null,
+    goal: String? = null, goalName: String = "", editGoal: Boolean = false,
 ) {
     var cx by mutableFloatStateOf(cx)
     var cy by mutableFloatStateOf(cy)
     var scale by mutableFloatStateOf(scale)
     var follow by mutableStateOf(follow)
 
-    /** Freeride: on or off, the avalanche danger chosen today, the start in metres with its name, the goal ("S:" a station, "P:" a run). */
+    /**
+     * Freeride: on or off, the avalanche danger chosen today, the start in metres with its name, the goal with its name
+     * ([FreerideTap.Goal]), and which of the two the next tap on the map sets: the goal when [editGoal], else the start.
+     */
     var freeride by mutableStateOf(freeride)
     var danger by mutableStateOf(danger)
     var startX by mutableFloatStateOf(startX)
     var startY by mutableFloatStateOf(startY)
     var startName by mutableStateOf(startName)
     var goal by mutableStateOf(goal)
+    var goalName by mutableStateOf(goalName)
+    var editGoal by mutableStateOf(editGoal)
+
+    /** Sets what a tap found; after the start, the next tap sets the goal if there is none yet. */
+    fun set(tap: FreerideTap) {
+        when (tap) {
+            is FreerideTap.Start -> { startX = tap.x; startY = tap.y; startName = tap.name; if (goal == null) editGoal = true }
+            is FreerideTap.Goal -> { goal = tap.goal; goalName = tap.name; if (startX.isNaN()) editGoal = false }
+        }
+    }
 
     companion object {
         val Saver = listSaver<MapState, Any>(
-            save = { listOf(it.cx, it.cy, it.scale, it.follow, it.freeride, it.danger?.ordinal ?: -1, it.startX, it.startY, it.startName, it.goal ?: "") },
+            save = {
+                listOf(
+                    it.cx, it.cy, it.scale, it.follow, it.freeride, it.danger?.ordinal ?: -1, it.startX, it.startY, it.startName, it.goal ?: "",
+                    it.goalName, it.editGoal,
+                )
+            },
             restore = {
                 MapState(
                     it[0] as Float, it[1] as Float, it[2] as Float, it[3] as Boolean, it[4] as Boolean,
                     Danger.entries.getOrNull(it[5] as Int), it[6] as Float, it[7] as Float, it[8] as String, (it[9] as String).ifEmpty { null },
+                    it.getOrNull(10) as? String ?: "", it.getOrNull(11) as? Boolean ?: false,
                 )
             },
         )
@@ -359,10 +383,14 @@ fun MapScreen(
     var result by remember { mutableStateOf<FreerideResult?>(null) }
     /** Which of the lines found is shown first and described in the panel. */
     var shown by remember { mutableIntStateOf(0) }
+    /** Where the freeride panel begins, in pixels from the top of the map: the lines are shown above it. */
+    var panelTop by remember { mutableIntStateOf(0) }
+    var mapTop by remember { mutableFloatStateOf(0f) }
     var busy by remember { mutableStateOf(false) }
     fun goalPoints(goal: String?): List<Pair<Float, Float>> = when {
         goal == null -> emptyList()
         goal.startsWith("S:") -> Network.BY_KEY[goal.drop(2)]?.points?.map { Proj.x(it) to Proj.y(it) } ?: emptyList()
+        goal.startsWith("X:") -> listOfNotNull(FreerideTap.pointOf(goal))
         else -> pistes.filter { it.ref == goal.drop(2) }.flatMap { p -> (p.xy.indices step 2).map { p.xy[it] to p.xy[it + 1] } }
     }
     /**
@@ -387,23 +415,29 @@ fun MapScreen(
             }
         } finally { busy = false }
     }
-    fun startAt(x: Float, y: Float, name: String) { state.startX = x; state.startY = y; state.startName = name }
-    // New lines are shown whole, above the panel that covers the lower part of the map.
+    // New lines are shown whole, with the start and the goal, in the part of the map above the panel and left of the
+    // buttons.
     LaunchedEffect(result) {
         val r = result ?: return@LaunchedEffect
         if (cx.isNaN() || area.width == 0) return@LaunchedEffect
+        withFrameNanos { }   // the panel has laid out what it says about the result
         // The lines; or where there is none for being too steep, the start, the goal and the steepest point between.
         val pts = when (r) {
             is FreerideResult.Lines -> r.all.flatMap { l -> (l.xy.indices step 2).map { l.xy[it] to l.xy[it + 1] } }
-            is FreerideResult.None -> if (r.cruxX.isNaN()) return@LaunchedEffect else listOf(state.startX to state.startY, r.cruxX to r.cruxY) + goalPoints(state.goal)
-        }
+            is FreerideResult.None -> if (r.cruxX.isNaN()) return@LaunchedEffect else listOf(r.cruxX to r.cruxY)
+        } + listOf(state.startX to state.startY) + goalPoints(state.goal).take(1)
         val xs = pts.map { it.first }
         val ys = pts.map { it.second }
-        val pad = 40 * density
-        val above = area.height * 0.55f
-        val s = min((area.width - 2 * pad) / max(60f, xs.max() - xs.min()), (above - 2 * pad) / max(60f, ys.max() - ys.min()))
+        val left = 28 * density
+        val right = 88 * density
+        val top = 28 * density
+        val above = (panelTop.takeIf { it > 0 }?.toFloat() ?: area.height * 0.55f) - 20 * density
+        val s = min((area.width - left - right) / max(60f, xs.max() - xs.min()), (above - top) / max(60f, ys.max() - ys.min()))
             .coerceAtMost(0.8f * density)
-        glide((xs.min() + xs.max()) / 2, (ys.min() + ys.max()) / 2 + (area.height / 2f - above / 2f) / s, s)
+        // The middle of the lines in the middle of that part, not of the whole map.
+        val mx = (left + area.width - right) / 2f
+        val my = (top + above) / 2f
+        glide((xs.min() + xs.max()) / 2 + (area.width / 2f - mx) / s, (ys.min() + ys.max()) / 2 + (area.height / 2f - my) / s, s)
     }
     BackHandler(enabled = picked == null && state.freeride) { state.freeride = false }
 
@@ -431,6 +465,7 @@ fun MapScreen(
         Canvas(
             Modifier.fillMaxSize()
                 .onSizeChanged { area = it }
+                .onGloballyPositioned { mapTop = it.positionInRoot().y }
                 .pointerInput(Unit) {
                     detectTransformGestures { centroid, pan, zoom, _ ->
                         if (cx.isNaN()) return@detectTransformGestures
@@ -459,21 +494,9 @@ fun MapScreen(
                             val y = cy + (p.y - this.size.height / 2f) / scale
                             val tol = 22.dp.toPx() / scale
                             if (state.freeride) {
-                                // First the start: a lift (at its top), a station or any point; then the goal: a station or a run.
+                                // The plate marked in the panel, start or goal, is what this tap sets.
                                 val hit = Live.pick(x, y, tol, null, emptyList(), pickLifts, pickPistes)
-                                val hasStart = !state.startX.isNaN()
-                                val t = map.terrain
-                                when {
-                                    hit is Pick.OfLift -> {
-                                        val l = hit.lift
-                                        val topB = t == null || t.index(l.bx, l.by).let { b -> b < 0 || t.index(l.ax, l.ay).let { a -> a < 0 || t.z(b) >= t.z(a) } }
-                                        if (topB) startAt(l.bx, l.by, "Bergstation Lift ${l.code}") else startAt(l.ax, l.ay, "Bergstation Lift ${l.code}")
-                                    }
-                                    hit is Pick.OfPlace && !hasStart -> hit.place.points.first().let { q -> startAt(Proj.x(q), Proj.y(q), hit.place.name) }
-                                    hit is Pick.OfPlace -> state.goal = "S:" + hit.place.key
-                                    hit is Pick.OfPiste && hasStart -> state.goal = "P:" + hit.piste.ref
-                                    else -> startAt(x, y, t?.index(x, y)?.takeIf { it >= 0 }?.let { "Punkt auf ${t.z(it).roundToInt()} m" } ?: "Gewählter Punkt")
-                                }
+                                state.set(freerideTap(hit, state.editGoal, x, y, map.terrain))
                             } else {
                                 // Places to eat count only where the map shows them.
                                 val foods = if (scale / density >= FOOD_DP_PER_M) foodsNow else emptyList()
@@ -545,8 +568,13 @@ fun MapScreen(
                 lifts.sortedBy { it.open }.forEach { l -> drawLift(l, c, density, s, selected = (picked as? Pick.OfLift)?.lift?.code == l.code) }
                 // The freeride line over all, with its goal.
                 if (state.freeride) {
+                    // A run as the goal: all of it in the yellow of the signposts.
                     state.goal?.takeIf { it.startsWith("P:") }?.let { g ->
-                        pistes.filter { it.ref == g.drop(2) }.forEach { p -> drawPath(Path().apply { addLine(p.xy) }, c.ink.copy(alpha = 0.5f), style = line(8f)) }
+                        pistes.filter { it.ref == g.drop(2) }.forEach { p ->
+                            val path = Path().apply { addLine(p.xy) }
+                            drawPath(path, c.casing, style = line(10f))
+                            drawPath(path, c.route, style = line(7f))
+                        }
                     }
                     (result as? FreerideResult.Lines)?.let { r ->
                         // The other lines thin and dashed, the one shown on top of them.
@@ -639,19 +667,23 @@ fun MapScreen(
                 val color = (LevelColorsPlain.of(p.level, trail) ?: c.soft).let { if (p.open) it else it.copy(alpha = 0.55f) }
                 badge(measure(p.ref, badgeStyle, inkOn(color)), inkOn(color), sx(x), sy(y), color, ::free, density, rounded = false)
             }
-            // Freeride: the start, the goal station and the steepest point of the line.
+            // Freeride: the start as a white ring, the goal in the yellow of the signposts, the steepest point of the line.
             if (state.freeride) {
                 if (!state.startX.isNaN()) {
                     val o = Offset(sx(state.startX), sy(state.startY))
-                    drawCircle(c.halo, 8f * density, o)
-                    drawCircle(c.ink, 6f * density, o)
+                    drawCircle(c.halo, 9f * density, o)
+                    drawCircle(c.ink, 9f * density, o, style = Stroke(3f * density))
                     label("Start", stationStyle, o.x, o.y, c.ink)
                 }
-                state.goal?.takeIf { it.startsWith("S:") }?.let { g ->
-                    Network.BY_KEY[g.drop(2)]?.points?.first()?.let { q ->
-                        val o = Offset(sx(Proj.x(q)), sy(Proj.y(q)))
-                        drawCircle(c.ink, 9f * density, o, style = Stroke(2.5f * density))
-                    }
+                state.goal?.let { g ->
+                    val q = when {
+                        g.startsWith("S:") -> Network.BY_KEY[g.drop(2)]?.points?.first()?.let { Proj.x(it) to Proj.y(it) }
+                        else -> FreerideTap.pointOf(g)
+                    } ?: return@let
+                    val o = Offset(sx(q.first), sy(q.second))
+                    drawCircle(c.route, 9f * density, o)
+                    drawCircle(c.ink, 9f * density, o, style = Stroke(3f * density))
+                    label("Ziel", stationStyle, o.x, o.y, c.ink)
                 }
                 (result as? FreerideResult.Lines)?.let { r ->
                     // The steepest point off the runs; a line that is all on runs has none.
@@ -699,10 +731,11 @@ fun MapScreen(
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Bottom) {
                 if (picked == null && !state.freeride) Legend(c, trail.blue, if (cx.isNaN()) 0f else scale / density, Modifier.weight(1f)) else Spacer(Modifier.weight(1f))
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (map.terrain != null) FreerideToggle(on = state.freeride) {
+                    // On, freeride has its panel with its own close: the switch is only there to turn it on.
+                    if (map.terrain != null && !state.freeride) FreerideToggle(on = false) {
                         when {
                             state.freeride -> state.freeride = false
-                            accepted -> { picked = null; state.freeride = true }
+                            accepted -> { picked = null; state.editGoal = !state.startX.isNaN(); state.freeride = true }
                             else -> asking = true
                         }
                     }
@@ -737,9 +770,9 @@ fun MapScreen(
                         else -> "Ohne Pistenbericht von heute gelten alle Pisten als gesperrt: Die Linie meidet sie und quert sie höchstens."
                     },
                     c,
-                    goalName = state.goal?.let { g -> if (g.startsWith("S:")) Network.name(g.drop(2)) else "Piste " + g.drop(2) },
-                    onMyPosition = { me?.let { (x, y) -> startAt(x, y, "Dein Standort") } },
+                    onMyPosition = { me?.let { (x, y) -> state.set(FreerideTap.Start(x, y, "Dein Standort")) } },
                     onClose = { state.freeride = false },
+                    modifier = Modifier.onGloballyPositioned { panelTop = (it.positionInRoot().y - mapTop).roundToInt() },
                 )
             } else picked?.let { p ->
                 Spacer(Modifier.height(8.dp))
@@ -748,7 +781,7 @@ fun MapScreen(
         }
     }
     if (asking) FreerideNotice(
-        onAccept = { prefs.edit { putBoolean("accepted", true) }; accepted = true; asking = false; picked = null; state.freeride = true },
+        onAccept = { prefs.edit { putBoolean("accepted", true) }; accepted = true; asking = false; picked = null; state.editGoal = !state.startX.isNaN(); state.freeride = true },
         onDismiss = { asking = false },
     )
 }
@@ -1060,15 +1093,14 @@ private fun FreerideNotice(onAccept: () -> Unit, onDismiss: () -> Unit) {
 @Composable
 private fun FreeridePanel(
     state: MapState, result: FreerideResult?, shown: Int, onShow: (Int) -> Unit, busy: Boolean, canUseMe: Boolean, runsNote: String?,
-    c: MapColors, goalName: String?,
-    onMyPosition: () -> Unit, onClose: () -> Unit,
+    c: MapColors, onMyPosition: () -> Unit, onClose: () -> Unit, modifier: Modifier = Modifier,
 ) {
     val uri = LocalUriHandler.current
     val ink = MaterialTheme.colorScheme.onSurface
     Surface(
         shape = RoundedCornerShape(8.dp), color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        modifier = Modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(8.dp)),
+        modifier = modifier.fillMaxWidth().shadow(4.dp, RoundedCornerShape(8.dp)),
     ) {
         Column(Modifier.padding(start = 16.dp, end = 4.dp, top = 4.dp, bottom = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1108,16 +1140,35 @@ private fun FreeridePanel(
                         }
                     }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        "Start: " + (state.startName.takeIf { !state.startX.isNaN() } ?: "tippe auf einen Lift oder die Karte"),
-                        Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                // Start and goal as on a signpost: the white plate where it begins, the yellow one where it goes. The
+                // marked plate is what the next tap on the map sets; a tap on a plate marks it.
+                Row(Modifier.padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                    EndPlate(
+                        "Start", state.startName.takeIf { !state.startX.isNaN() }, marked = !state.editGoal, goal = false,
+                        onClick = { state.editGoal = false }, modifier = Modifier.weight(1f),
                     )
-                    if (canUseMe) TextButton(onClick = onMyPosition) { Text("Mein Standort") }
+                    if (canUseMe) {
+                        Spacer(Modifier.width(8.dp))
+                        Surface(
+                            onClick = onMyPosition, shape = RoundedCornerShape(4.dp), color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline), modifier = Modifier.size(44.dp),
+                        ) {
+                            Box(contentAlignment = Alignment.Center) { Icon(AppIcons.MyLocation, contentDescription = "Start bei meinem Standort", Modifier.size(20.dp)) }
+                        }
+                    }
                 }
+                EndPlate(
+                    "Ziel", state.goal?.let { g -> state.goalName.ifBlank { goalLabel(g) } }, marked = state.editGoal, goal = true,
+                    onClick = { state.editGoal = true }, modifier = Modifier.fillMaxWidth(),
+                )
                 Text(
-                    "Ziel: " + (goalName ?: "tippe auf eine Station oder Piste weiter unten"),
-                    style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    when {
+                        !state.editGoal && state.startX.isNaN() -> "Tippe auf die Karte für den Start: ein Lift (seine Bergstation), eine Station oder ein Punkt."
+                        !state.editGoal -> "Ein Tipp auf die Karte versetzt den Start. Für das Ziel tippe auf «Ziel»."
+                        state.goal == null -> "Tippe auf die Karte für das Ziel: eine Station, eine Piste, ein Lift (seine Talstation) oder ein Punkt, tiefer als der Start."
+                        else -> "Ein Tipp auf die Karte versetzt das Ziel. Für einen neuen Start tippe auf «Start»."
+                    },
+                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 when {
                     state.danger == null -> Note("Wähle die Stufe aus dem Lawinenbulletin von heute.", Modifier.padding(vertical = 2.dp), mark = Mark.WARN)
@@ -1172,6 +1223,45 @@ private fun FreeridePanel(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+/** The name of a freeride goal kept without one: the station, the run, or a point. */
+private fun goalLabel(goal: String) = when {
+    goal.startsWith("S:") -> Network.name(goal.drop(2))
+    goal.startsWith("P:") -> "Piste " + goal.drop(2)
+    else -> "Gewählter Punkt"
+}
+
+/**
+ * The start or the goal of a freeride line, as a plate of a signpost: white for the start, a yellow arrow for the goal.
+ * [marked] with a black frame: the next tap on the map sets it.
+ */
+@Composable
+private fun EndPlate(label: String, name: String?, marked: Boolean, goal: Boolean, onClick: () -> Unit, modifier: Modifier) {
+    val ink = MaterialTheme.colorScheme.onSurface
+    val shape = if (goal) ArrowPlateShape() else RoundedCornerShape(3.dp)
+    val fg = if (goal) Color.Black else ink
+    Surface(
+        onClick = onClick, shape = shape, color = if (goal) SignYellow else MaterialTheme.colorScheme.surface, contentColor = fg,
+        border = when {
+            marked -> BorderStroke(2.5.dp, if (goal) Color.Black else ink)
+            goal -> null
+            else -> BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
+        },
+        modifier = modifier.semantics {
+            selected = marked
+            contentDescription = "$label: " + (name ?: "noch nicht gewählt") + if (marked) ", der nächste Tipp auf die Karte setzt ihn" else ""
+        },
+    ) {
+        Row(Modifier.heightIn(min = 44.dp).padding(start = 12.dp, end = if (goal) 26.dp else 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.width(40.dp), style = MaterialTheme.typography.labelMedium, color = fg.copy(alpha = 0.7f))
+            Text(
+                name ?: if (marked) "Tippe auf die Karte" else "noch nicht gewählt", Modifier.weight(1f),
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = if (name != null) FontWeight.Bold else FontWeight.Normal),
+                color = if (name != null) fg else fg.copy(alpha = 0.7f), maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

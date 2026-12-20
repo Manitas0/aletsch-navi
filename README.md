@@ -33,7 +33,8 @@ Braucht Android 8.0 oder neuer.
   - Die Karte ist in der App gespeichert und braucht kein Internet; nur der Statusbericht wird geladen. Das Relief kommt aus dem Höhenmodell swissALTI3D.
 - **Freeride (experimentell)**: Linien abseits der Pisten, nur aus dem Gelände gerechnet.
   - Hangneigungen über 30°, 35°, 40° und 45° farbig auf der Karte, Wildruhezonen und Schutzgebiete rot umrandet.
-  - Lawinenstufe aus dem Bulletin wählen; Start antippen (ein Lift gilt ab seiner Bergstation, oder dein Standort), dann eine Station oder Piste als Ziel.
+  - Lawinenstufe aus dem Bulletin wählen. Start und Ziel stehen im Freeride-Feld als zwei Tafeln, weiss der Start, gelb das Ziel. Die schwarz umrandete Tafel ist die, die der nächste Tipp auf die Karte setzt; ein Tipp auf eine Tafel wählt sie. Nach dem Start ist das Ziel dran.
+  - Als Start: ein Lift (seine Bergstation), eine Station, ein Punkt im Gelände oder dein Standort. Als Ziel: eine Station, eine Piste (irgendwo auf ihr), ein Lift (seine Talstation) oder ein Punkt; das Ziel muss tiefer liegen als der Start.
   - Die Linie führt nur abwärts (nie mehr als 3 m über ihren tiefsten Punkt davor), nie über die Grenze der Stufe (1: 40°, 2: 35°, 3: 30°; ab Stufe 4 keine Linie) und hält 20 m Abstand zu steilerem Gelände. Schutzgebiete, Seen und Häuser meidet sie, Wald ist langsamer.
   - Sie führt durchs offene Gelände, nicht über die Pisten. Nur wo das Gelände daneben zu steil ist, nimmt sie eine offene Piste, die der Pistendienst sichert (laut Bericht von heute, von 9 bis 17 Uhr), und sagt, wie viel davon: „Abseits geht es hier kaum: 950 m auf Pisten (Nr. 70)“.
   - Gesperrte Pisten, und nach 17 Uhr alle, quert sie nur, auf höchstens 60 m, und sagt welche. Geht es nur entlang einer gesperrten Piste, gibt es keine Linie.
@@ -90,7 +91,7 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 
 - `data/`: Statusbericht laden, lesen (`StatusParser`) und offline speichern; Linien von Pisten, Liften und Wegen (`SkiData`); Restaurants (`Food`) und ihre Öffnungszeiten (`OpeningHours`)
 - `nav/`: Netz der Stationen, Lifte, Pisten, Wege und Fahrplan des Zugs (`Network`), Routenplaner mit Pausen (`Planner`), GPS-Zuordnung auf die genauen Linien (`Geo`)
-- `map/`: Karte: Untergrund (`BaseMap`), Lifte, Pisten und Route im Zustand des Berichts, Antippen (`Live`); Gelände (`Terrain`), Schutzgebiete (`Zone`), Relief und Hangneigung (`Layers`), Freeride-Linien (`Freeride`)
+- `map/`: Karte: Untergrund (`BaseMap`), Lifte, Pisten und Route im Zustand des Berichts, Antippen (`Live`); Gelände (`Terrain`), Schutzgebiete (`Zone`), Relief und Hangneigung (`Layers`), Freeride-Linien (`Freeride`) und was ein Tipp dafür setzt (`FreerideTap`)
 - `tools/`: `aletsch_ski.py` rechnet die genauen Linien aller Pisten, Lifte, Wege und der Bahn und die Zeiten der Navi (aus OpenStreetMap, BAV, swissTLM3D, ASTRA und swissALTI3D), `osm_map.py` baut die Karte, `terrain.py` das Gelände aus swissALTI3D und den Schutzgebieten, `food_places.py` ordnet die Restaurants der nächsten Station zu. Die Rohdaten lädt man selbst; sie sind nicht im Projekt.
 - `ui/`: Compose-Oberfläche und ViewModel. Gestaltet nach dem Schweizer Wegweiser und Fahrplan (`Theme`, `Swiss`): der Start als weisse Standorttafel mit Höhe, das Ziel als gelbe Richtungstafel mit Reisezeit, Haarlinien statt Kästen, die Schrift Archivo mit Tabellenziffern, Farbe nur für Pisten, offen/zu und die Route
 - `work/`: Hintergrund-Update und Warnungen (WorkManager)
