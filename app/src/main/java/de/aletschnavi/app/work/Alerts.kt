@@ -80,7 +80,8 @@ object Alerts {
             val close = s.close ?: continue
             val at = close - 15
             if (s.edge.kind != Kind.LIFT || at <= now || entries.any { it.at == at } || entries.size >= MAX) continue
-            val title = "Lift ${s.lift?.id ?: ""} schliesst um ${hhmm(close)}".replace("  ", " ")
+            // A cable car from the valley closes with its last run.
+            val title = (if (s.lift?.timetable == true) "Letzte Fahrt Lift ${s.lift.id} um ${hhmm(close)}" else "Lift ${s.lift?.id ?: ""} schliesst um ${hhmm(close)}").replace("  ", " ")
             val text = "${Network.name(s.edge.a)} → ${Network.name(s.edge.b)} auf deinem Weg nach $name: noch 15 Minuten."
             entries += Entry(at, FIRST_CODE + entries.size, title, text)
         }

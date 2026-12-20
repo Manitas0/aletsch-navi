@@ -22,8 +22,11 @@ enum class Means(val label: String, val short: String) {
  * How the route is planned: [pace] stretches runs and walks (1.5 gemütlich, 0.75 zügig), [levels] limits the slopes,
  * [means] what it may use besides the lifts.
  */
-/** [sunday]: the trains run by the Sunday timetable. */
-data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL, val means: Set<Means> = Means.entries.toSet(), val sunday: Boolean = false)
+/** [day]: the weekday (1 Monday … 7 Sunday), for the timetables of the train and of the cable cars from the valley. */
+data class Options(val pace: Double = 1.0, val levels: Levels = Levels.ALL, val means: Set<Means> = Means.entries.toSet(), val day: Int = 1) {
+    /** The trains run by the Sunday timetable. */
+    val sunday: Boolean get() = day == 7
+}
 
 /** What the planner knows: the state of lifts, slopes and walks. */
 data class Ski(val lifts: List<Lift>, val slopes: List<Slope>, val walks: List<Walk>) {
@@ -75,7 +78,11 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
             Kind.LIFT -> ski.lifts.filter { it.open && it.id in e.groups[0] }.mapNotNull { l ->
                 val sp = l.span
                 when {
-                    // A cable car from the valley: by its timetable, from 6:00 to 23:00, with no closing time of its own to show.
+                    // A cable car from the valley: by its timetable, the next run and its ride, closing with the last run.
+                    sp == null && Network.inValley(l.id) -> Network.valley(l.id, e.a, e.b, t, opts.day)?.let { (dep, arr) ->
+                        Go(dep, Network.lastValley(l.id, e.a, e.b, opts.day), l, ride = arr - dep)
+                    }
+                    // Without hours and timetable: from 6:00 to 23:00, with no closing time to show.
                     sp == null -> if (t < Lift.TIMETABLE.last) Go(maxOf(t, Lift.TIMETABLE.first), null, l) else null
                     t < sp.last -> Go(maxOf(t, sp.first), sp.last, l)
                     else -> null
@@ -173,7 +180,8 @@ class Planner(private val ski: Ski, private val opts: Options = Options()) {
                 while (true) { val (e, shut) = prev[n] ?: break; if (shut) out.add(0, e); n = e.a }
                 return out
             }
-            for (e in Network.OUT[node].orEmpty()) {
+            // Runs that meet where no station is (a hub) are one way: two closed ones on it count once.
+            for (e in Network.THROUGH[node].orEmpty()) {
                 var go = take(e, t)
                 var shut = false
                 if (go == null) { go = all.take(e, t); shut = true }

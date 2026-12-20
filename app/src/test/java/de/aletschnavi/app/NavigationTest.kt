@@ -7,6 +7,7 @@ import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.nav.Geo
 import de.aletschnavi.app.nav.LatLon
 import de.aletschnavi.app.nav.Motion
+import de.aletschnavi.app.nav.Kind
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Options
 import de.aletschnavi.app.nav.Plan
@@ -117,15 +118,48 @@ class NavigationTest {
         assertTrue(ui.startNote!!, ui.startNote!!.contains("Kein aktuelles GPS-Signal"))
     }
 
-    /** The cable cars from the valley have no hours on the page: from 6:00 to 23:00, like the trains. */
-    @Test fun cableCarsFromTheValleyRunByDayOnly() {
-        val planner = Planner(Ski(status.lifts, status.slopes, status.walks), Options())
-        val early = planner.plan(listOf(listOf("MO"), listOf("RA")), 300) as Plan.Route
-        assertEquals(360, early.steps.first().dep)   // waits for 6:00
-        assertTrue(planner.plan(listOf(listOf("MO"), listOf("RA")), 1400) is Plan.Shut)
+    /** The cable cars from the valley have no hours on the page: they run by their timetable 2026/27, by weekday. */
+    @Test fun cableCarsFromTheValleyRunByTheirTimetable() {
+        val ski = Ski(status.lifts, status.slopes, status.walks)
+        fun first(from: String, to: String, at: Int, day: Int) = Planner(ski, Options(day = day)).plan(listOf(listOf(from), listOf(to)), at)
+        // Monday 5:00: the first cable car leaves Mörel for Riederalp Mitte at 5:52 and takes 12 minutes.
+        val early = first("MO", "RA", 300, 1) as Plan.Route
+        assertEquals(listOf("A3"), early.steps.map { it.lift?.id })
+        assertEquals(352 to 364, early.steps.first().dep to early.steps.first().arr)
+        // Monday 10:05: the gondola via Ried-Mörel leaves at once (5 + 9 minutes); the cable car not before 10:39.
+        val day = first("MO", "RA", 605, 1) as Plan.Route
+        assertEquals(listOf("A1", "A2"), day.steps.map { it.lift?.id })
+        assertEquals(619, day.end)
+        // The last: 23:05 on weekdays, 23:30 on Sundays; then no way up.
+        assertEquals(1385, (first("MO", "RA", 1370, 1) as Plan.Route).steps.first().dep)
+        assertTrue(first("MO", "RA", 1390, 1) is Plan.Shut)
+        assertEquals(1410, (first("MO", "RA", 1390, 7) as Plan.Route).steps.first().dep)
+        // The step closes with the last run, for the warning.
+        assertEquals(1385, early.steps.first().close)
+        // Betten: the direct cable car runs from 7:50 to 17:50 on weekdays, on Fridays till 21:50, on Saturdays from 5:50.
+        assertEquals(1190, (first("BT", "BA", 1190, 5) as Plan.Route).steps.first().dep)
+        // On Monday it has stopped: by Betten Dorf (H1 is closed on the page of the test, so no way at all).
+        assertTrue(first("BT", "BA", 1190, 1) is Plan.Shut)
+        val viaBetten = Planner(ski.allOpen(), Options(day = 1)).plan(listOf(listOf("BT"), listOf("BA")), 1190) as Plan.Route
+        assertEquals(listOf("H1", "H2"), viaBetten.steps.map { it.lift?.id })
+        assertEquals(1190 to 1200, viaBetten.steps.first().dep to viaBetten.end)   // 19:50 to Betten Dorf, 19:55 on, 20:00 up
+        // Down to Mörel from Ried-Mörel the first leaves at 6:00.
+        assertEquals(360 to 365, (first("RM", "MO", 300, 3) as Plan.Route).steps.first().let { it.dep to it.arr })
+        // The hours of each lift, its own stretch of a line: the gondola's A2 runs till 21:39, its A1 till the 23:20 to Ried-Mörel.
+        assertEquals(352..1385, Network.valleyHours("A3", 1))
+        assertEquals(352..1410, Network.valleyHours("A3", 7))
+        assertEquals(360..1400, Network.valleyHours("A1", 1))
+        assertEquals(399..1299, Network.valleyHours("A2", 1))
+        assertEquals(470..1310, Network.valleyHours("H3", 5))
+        assertEquals(639, Network.nextValley("A3", 605, 1))
+        assertEquals(605, Network.nextValley("A1", 605, 1))
+        // Every way of a cable car from the valley runs on every day of the week.
+        for (e in Network.EDGES.filter { it.kind == Kind.LIFT && it.groups[0].any(Network::inValley) }) for (d in 1..7)
+            assertTrue("$e on $d", e.groups[0].any { Network.valley(it, e.a, e.b, 0, d) != null })
+        // Open now: from the first run to the last.
         val a3 = status.lifts.first { it.id == "A3" }
-        assertTrue(a3.openAt(600))
-        assertTrue(!a3.openAt(1400) && !a3.openAt(300))
+        assertTrue(a3.openAt(600, 1) && a3.openAt(352, 1) && a3.openAt(1385, 1))
+        assertTrue(!a3.openAt(1390, 1) && !a3.openAt(300, 1) && a3.openAt(1390, 7))
     }
 
     @Test fun aPageWithoutLiftsIsRefused() {

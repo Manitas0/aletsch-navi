@@ -10,15 +10,18 @@ data class Lift(val id: String, val name: String, val open: Boolean, val hours: 
     val timetable: Boolean get() = span == null
 
     /**
-     * Open at minute [at] of the day: open on the page, and within its hours. The cable cars from the valley have no hours
-     * on the page; they count from 6:00 to 23:00, like the trains in the valley (their timetable is the one to check).
+     * Open at minute [at] of weekday [day] (1 Monday … 7 Sunday): open on the page, and within its hours. The cable cars
+     * from the valley have no hours on the page: they run from their first departure to their last by the timetable.
      */
-    fun openAt(at: Int): Boolean = open && (span ?: TIMETABLE).let { at >= it.first && at < it.last }
+    fun openAt(at: Int, day: Int): Boolean = open && when (val sp = span) {
+        null -> de.aletschnavi.app.nav.Network.valleyHours(id, day)?.let { at in it } ?: (at >= TIMETABLE.first && at < TIMETABLE.last)
+        else -> at >= sp.first && at < sp.last
+    }
 
     val closes: String? get() = hours?.substringAfter("–")
 
     companion object {
-        /** When the cable cars from the valley are taken to run: 6:00 to 23:00. */
+        /** When a cable car from the valley without a timetable is taken to run: 6:00 to 23:00. */
         val TIMETABLE = 360..1380
     }
 }

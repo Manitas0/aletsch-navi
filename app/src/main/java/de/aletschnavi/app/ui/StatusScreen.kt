@@ -56,6 +56,7 @@ import de.aletschnavi.app.data.Slope
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.StatusParser
 import de.aletschnavi.app.data.hhmm
+import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Planner
 import java.time.LocalDate
 
@@ -95,7 +96,7 @@ fun StatusScreen(ui: Ui, startSection: Int = 0, onGoTo: (String) -> Unit = {}) {
             }
         }
         when (section) {
-            0 -> liftItems(s.lifts, ui.now, onlyOpen)
+            0 -> liftItems(s.lifts, ui.now, ui.day.dayOfWeek.value, onlyOpen)
             1 -> slopeItems(s.slopes, ui.now, onlyOpen)
             2 -> wayItems(s.sleds, s.walks.map { Slope("", it.name, null, null, it.open) }, onlyOpen)
             else -> foodItems(ui.foods, ui.day, ui.now, onGoTo)
@@ -134,7 +135,7 @@ private fun RunHero(run: String, km: Double) {
 @Composable
 private fun Counts(ui: Ui) {
     val s = ui.snapshot?.status ?: return
-    val lifts = s.lifts.count { it.openAt(ui.now) }
+    val lifts = s.lifts.count { it.openAt(ui.now, ui.day.dayOfWeek.value) }
     val slopes = s.slopes.count { it.open }
     val ski = skiNow(ui.now)
     Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
@@ -169,10 +170,10 @@ private fun LazyListScope.empty(text: String) {
     item { Text(text, Modifier.padding(top = 16.dp), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant) }
 }
 
-/** The state of a lift now: until when it runs, from when, or closed. */
-private fun liftState(l: Lift, now: Int): Pair<String, Boolean> {
+/** The state of a lift now: until when it runs, from when, or closed; a cable car from the valley by its timetable. */
+private fun liftState(l: Lift, now: Int, day: Int): Pair<String, Boolean> {
     if (!l.open) return "zu" to false
-    val sp = l.span ?: return if (l.openAt(now)) "nach Fahrplan" to true else "Fahrplan prüfen" to false
+    val sp = l.span ?: return valleyState(l.id, now, day) ?: (if (l.openAt(now, day)) "nach Fahrplan" to true else "Fahrplan prüfen" to false)
     return when {
         now < sp.first -> "ab ${hhmm(sp.first)}" to false
         now >= sp.last -> "zu seit ${hhmm(sp.last)}" to false
@@ -180,13 +181,13 @@ private fun liftState(l: Lift, now: Int): Pair<String, Boolean> {
     }
 }
 
-private fun LazyListScope.liftItems(lifts: List<Lift>, now: Int, onlyOpen: Boolean) {
-    val shown = if (onlyOpen) lifts.filter { it.openAt(now) } else lifts
+private fun LazyListScope.liftItems(lifts: List<Lift>, now: Int, day: Int, onlyOpen: Boolean) {
+    val shown = if (onlyOpen) lifts.filter { it.openAt(now, day) } else lifts
     if (shown.isEmpty()) return empty(if (lifts.isEmpty()) "Der Bericht nennt keine Lifte." else "Gerade ist kein Lift offen.")
     shown.groupBy(::areaOfLift).toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
         areaHeader(area.label, "lifts-${area.name}")
         items(list, key = { "lift-" + it.id + it.name }) { l ->
-            val (state, on) = liftState(l, now)
+            val (state, on) = liftState(l, now, day)
             StatusRow(
                 badge = { Code(l.id, MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.colorScheme.onSurface) },
                 name = liftName(l.name), meta = null, state = state, on = on,
@@ -197,7 +198,12 @@ private fun LazyListScope.liftItems(lifts: List<Lift>, now: Int, onlyOpen: Boole
 
 private fun LazyListScope.slopeItems(slopes: List<Slope>, now: Int, onlyOpen: Boolean) {
     val shown = if (onlyOpen) slopes.filter { it.open } else slopes
-    if (shown.isEmpty()) return empty(if (slopes.isEmpty()) "Der Bericht nennt keine Pisten." else "Heute ist keine Piste offen.")
+    // The report sets the slopes open each day at 9:00: before that none open says nothing about today.
+    if (shown.isEmpty()) return empty(when {
+        slopes.isEmpty() -> "Der Bericht nennt keine Pisten."
+        now < Network.RUN_HOURS.first -> "Gerade ist keine Piste offen. Der Bericht gibt die Pisten um 9 Uhr frei."
+        else -> "Heute ist keine Piste offen."
+    })
     if (!skiNow(now)) empty("Pisten sind von 9 bis 17 Uhr offen und gesichert. Die Liste zeigt den Stand von heute.")
     shown.groupBy(::areaOfSlope).toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
         areaHeader(area.label, "slopes-${area.name}")
@@ -301,9 +307,9 @@ private fun About() {
             "Daten aus dem Statusbericht der Aletsch Arena, beim Öffnen und alle 15 Minuten. Pisten und Lifte auf der Karte, Restaurants und ihre Öffnungszeiten: " +
                 "© OpenStreetMap-Mitwirkende (ODbL), Pistennummern abgeglichen mit dem Pistenplan der Aletsch Arena. " +
                 "Stationen und Seilbahnen: BAV, swisstopo (swissTLM3D). Gelände (swissALTI3D): © swisstopo. " +
-                "Winterwanderwege: ASTRA (SchweizMobil). Zug: Fahrplan 2026/27 der Matterhorn Gotthard Bahn (opentransportdata.swiss). " +
+                "Winterwanderwege: ASTRA (SchweizMobil). Zug und Talbahnen: Fahrplan 2026/27 der Matterhorn Gotthard Bahn und der Aletsch Bahnen (opentransportdata.swiss). " +
                 "Schutzgebiete: © BAFU, © Pro Natura. Keine offizielle App der Aletsch Arena. " +
-                "Die Zeiten der Navi sind Schätzungen aus der Länge der Pisten und Wege; Zug nach Fahrplan.",
+                "Die Zeiten der Navi sind Schätzungen aus der Länge der Pisten und Wege; Zug und Talbahnen nach Fahrplan.",
             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         Text(

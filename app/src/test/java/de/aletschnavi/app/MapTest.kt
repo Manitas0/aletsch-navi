@@ -147,10 +147,10 @@ class MapTest {
         assertEquals(emptySet<String>(), codes.filter { osm.lifts[it] == null }.toSet())
         // All lifts of the report have their line.
         assertEquals(emptySet<String>(), status.lifts.map { it.id }.filter { osm.lifts[it] == null }.toSet())
-        val lifts = Live.lifts(osm, status, 630)
+        val lifts = Live.lifts(osm, status, 630, 5)
         assertTrue(lifts.first { it.code == "M" }.open)       // 9:00 to 16:00
         assertTrue(!lifts.first { it.code == "X" }.open)      // closed that day
-        assertTrue(!Live.lifts(osm, status, 1000).first { it.code == "M" }.open)   // after 16:00
+        assertTrue(!Live.lifts(osm, status, 1000, 5).first { it.code == "M" }.open)   // after 16:00
         // The Blausee chairlift and the Moosfluh gondola stop on the way, the Greich cable car too.
         for (code in listOf("I1", "E", "A3")) assertEquals(code, 3, lifts.first { it.code == code }.stations.size)
     }
@@ -173,7 +173,7 @@ class MapTest {
 
     @Test fun liftCodesSitOnTheirLineBetweenStations() {
         // A lift that bends at its middle station (I1 through Scheene Bodu) has its code on the line, not beside it.
-        for (l in Live.lifts(osm, status, 630)) {
+        for (l in Live.lifts(osm, status, 630, 5)) {
             val sec = l.longestSection()
             var len = 0.0
             for (k in 0 until sec.size / 2 - 1) len += Math.hypot((sec[2 * k + 2] - sec[2 * k]).toDouble(), (sec[2 * k + 3] - sec[2 * k + 1]).toDouble())
@@ -194,12 +194,12 @@ class MapTest {
                 assertTrue("${l.code} code on a station ($far m)", far > 0.2 * len)
             }
         }
-        val i1 = Live.lifts(osm, status, 630).first { it.code == "I1" }
+        val i1 = Live.lifts(osm, status, 630, 5).first { it.code == "I1" }
         assertEquals(3, i1.stations.size)
     }
 
     @Test fun aTapFindsWhatIsThere() {
-        val lifts = Live.lifts(osm, status, 630)
+        val lifts = Live.lifts(osm, status, 630, 5)
         val pistes = Live.pistes(osm, status)
         val foods = FoodData.load(ctx, Network::name)
         val bh = Network.BY_KEY.getValue("BH").points.first()

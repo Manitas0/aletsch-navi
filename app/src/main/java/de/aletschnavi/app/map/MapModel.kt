@@ -95,12 +95,13 @@ object Live {
         }
     }
 
-    fun lifts(ski: SkiData, status: Status?, now: Int): List<MapLift> = ski.lifts.values.map { l ->
+    /** The lifts at minute [now] of weekday [day] (1 Monday … 7 Sunday): open by the report, in their hours or by their timetable. */
+    fun lifts(ski: SkiData, status: Status?, now: Int, day: Int): List<MapLift> = ski.lifts.values.map { l ->
         val lift = status?.lifts?.firstOrNull { it.id == l.code }
         val middle = l.points.indices.filter { i ->
             i > 0 && i < l.points.lastIndex && Network.PLACES.any { p -> !p.hub && p.points.any { Geo.distance(it, l.points[i]) < 25 } }
         }
-        MapLift(l.code, lift?.name ?: l.name, xyOf(l.points), lift, status == null || lift?.openAt(now) == true,
+        MapLift(l.code, lift?.name ?: l.name, xyOf(l.points), lift, status == null || lift?.openAt(now, day) == true,
             (listOf(0) + middle.take(1) + listOf(l.points.lastIndex)).toIntArray())
     }
 

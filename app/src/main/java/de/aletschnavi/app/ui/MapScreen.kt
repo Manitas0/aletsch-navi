@@ -273,7 +273,7 @@ fun MapScreen(
     val zonePath = remember(map.zones) { Path().apply { map.zones.forEach { z -> z.rings.forEach { r -> addLine(r); close() } } } }
     val status = ui.snapshot?.status
     val pistes = remember(map.ski, status) { Live.pistes(map.ski, status) }
-    val lifts = remember(map.ski, status, ui.now) { Live.lifts(map.ski, status, ui.now) }
+    val lifts = remember(map.ski, status, ui.now, ui.day) { Live.lifts(map.ski, status, ui.now, ui.day.dayOfWeek.value) }
     // The official winter walks and the lifts of the ski areas around, thin under all.
     val walks = remember(map.ski) { Path().apply { map.ski.walks.forEach { addLine(xyOf(it.points)) } } }
     val otherLifts = remember(map.ski) { Path().apply { map.ski.others.forEach { addLine(xyOf(it.points)) } } }
@@ -718,8 +718,8 @@ fun MapScreen(
                     state, result, shown, { shown = it }, busy, ui.gpsAllowed && me != null,
                     when {
                         runsSecured -> null
-                        !skiNow(ui.now) -> "Ausserhalb der Betriebszeit sind die Pisten nicht gesichert und zählen als freies Gelände."
-                        else -> "Ohne Pistenbericht von heute zählen die Pisten als freies Gelände."
+                        !skiNow(ui.now) -> "Nach Betriebsschluss sind alle Pisten gesperrt: Die Linie meidet sie und quert sie höchstens."
+                        else -> "Ohne Pistenbericht von heute gelten alle Pisten als gesperrt: Die Linie meidet sie und quert sie höchstens."
                     },
                     c,
                     goalName = state.goal?.let { g -> if (g.startsWith("S:")) Network.name(g.drop(2)) else "Piste " + g.drop(2) },
@@ -919,8 +919,9 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                         val (text, on) = when {
                             l == null -> "Nicht im Bericht" to false
                             !l.open -> "Heute zu" to false
-                            l.timetable -> "Offen, Fahrplan prüfen" to true
-                            l.openAt(ui.now) -> "Offen bis ${hhmm(l.span!!.last)}" to true
+                            l.timetable -> valleyState(l.id, ui.now, ui.day.dayOfWeek.value)?.let { (s, on) -> s.replaceFirstChar { it.uppercase() } to on }
+                                ?: ("Offen, Fahrplan prüfen" to true)
+                            l.openAt(ui.now, ui.day.dayOfWeek.value) -> "Offen bis ${hhmm(l.span!!.last)}" to true
                             ui.now < l.span!!.first -> "Öffnet ${hhmm(l.span!!.first)}" to false
                             else -> "Für heute zu" to false
                         }
@@ -1079,12 +1080,18 @@ private fun FreeridePanel(
                         val share = if (l.length > 0) l.onPiste / l.length else 0f
                         Text(
                             when {
-                                l.onPiste < 50 -> "Ganz abseits der Pisten"
+                                l.onPiste < 50 -> if (l.onClosed > 0f) "Abseits der Pisten" else "Ganz abseits der Pisten"
                                 else -> (if (share >= 0.5f) "Abseits geht es hier kaum: " else "") + metres(l.onPiste) + " auf Pisten" +
                                     (if (l.pistes.isNotEmpty()) " (Nr. ${l.pistes.take(3).joinToString(", ")})" else "")
                             },
                             style = MaterialTheme.typography.bodyMedium,
                             color = if (share >= 0.5f) LocalTrail.current.soon else MaterialTheme.colorScheme.onSurface,
+                        )
+                        // Closed runs: crossed where it must, never followed.
+                        if (l.onClosed > 0f) Text(
+                            (if (l.closedPistes.size == 1) "Quert die gesperrte Piste ${l.closedPistes[0]}" else if (l.closedPistes.isEmpty()) "Quert gesperrte Pisten" else "Quert gesperrte Pisten (Nr. ${l.closedPistes.take(3).joinToString(", ")})") +
+                                ": nur queren, nicht darauf fahren.",
+                            style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon,
                         )
                         result.note?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = LocalTrail.current.soon) }
                         Text(

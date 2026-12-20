@@ -21,13 +21,14 @@ enum class Danger(val level: Int, val maxSlope: Int?) {
 sealed interface FreerideResult {
     /**
      * One line, smoothed, in metres ([xy]), and the slope at each of its points ([slopes]); its length, how far down it
-     * goes, the steepest point and the metres over 30° and 35° off the open runs, the share in forest, the metres on runs
-     * and their numbers (the most first), about how many minutes it takes, and what sets it apart from the other lines.
+     * goes, the steepest point and the metres over 30° and 35° off the open runs, the share in forest, the metres on open
+     * runs and their numbers (the most first), about how many minutes it takes; the metres on closed runs, the longest
+     * stretch on one, and their numbers; and what sets it apart from the other lines.
      */
     class Line(
         val xy: FloatArray, val slopes: IntArray, val length: Float, val drop: Float, val maxSlope: Int,
         val steepX: Float, val steepY: Float, val over30: Float, val over35: Float, val forest: Float, val minutes: Int,
-        val onPiste: Float, val pistes: List<String>,
+        val onPiste: Float, val pistes: List<String>, val onClosed: Float, val closedStretch: Float, val closedPistes: List<String>,
     ) {
         /**
          * "Kürzeste", "Flachste", "Wenig Piste" or "Wenig Wald"; else the first "Ausgewogen" and the others where they run
@@ -77,6 +78,13 @@ object Freeride {
     private const val PISTE_HALF_WIDTH = 15f
     /** What a metre on a groomed run costs more than one in open ground: a freeride line takes a run only where it must. */
     private const val ON_PISTE = 1.5f
+    /**
+     * What a metre on a closed run costs more: closed runs are closed to everyone, and after hours the snow groomers pull
+     * their winch cables across them. A line crosses one only where it must.
+     */
+    private const val ON_CLOSED = 20f
+    /** The longest stretch a line may run on a closed run: crossing it at a slant. A line that would follow one is none. */
+    private const val CROSSING = 60f
     /**
      * Cells this close to a line found already cost [AWAY] more a metre, so that the next search goes its own way; a line
      * that runs closer than this to the others for most of its way is the same line.
@@ -163,7 +171,8 @@ object Freeride {
 
     /**
      * A run or ski route: its number ("" for a link), its line in metres, and whether it is open. An open one is secured
-     * by the ski patrol: a line may use it where the ground beside it is too steep, but keeps off it where it can.
+     * by the ski patrol: a line may use it where the ground beside it is too steep, but keeps off it where it can. A closed
+     * one is closed to everyone: a line crosses it only where it must, and never follows it.
      */
     class Track(val ref: String, val xy: FloatArray, val open: Boolean)
 
@@ -222,7 +231,16 @@ object Freeride {
             if (w.shared(p, away) <= OTHER_SHARED) paths += p
             w.markNear(p, away)
         }
-        val lines = paths.map { w.line(it) }
+        // A line that would follow a closed run is none: closed runs are only crossed.
+        val all = paths.map { w.line(it) }
+        val lines = all.filter { it.closedStretch <= CROSSING }
+        if (lines.isEmpty()) {
+            val refs = all.first().closedPistes.take(3)
+            return FreerideResult.None(
+                "Nur entlang gesperrter Pisten" + (if (refs.isNotEmpty()) " (Nr. ${refs.joinToString(", ")})" else "") +
+                    ". Gesperrte Pisten darf niemand befahren, die Linie quert sie höchstens.",
+            )
+        }
         label(lines)
 
         // Would a steeper way be much more direct? Then say so: the line goes round because of the danger.
@@ -411,7 +429,8 @@ object Freeride {
             if (t.has(i, Terrain.FOREST)) f += 0.6f               // slower among trees
             if (!free[l]) {
                 if (t.has(i, Terrain.VILLAGE)) f += 2f              // through a village only if need be
-                if (piste[l] >= 0) f += ON_PISTE                    // off the runs where the ground allows
+                // Off the open runs where the ground allows; across closed ones only where it must.
+                if (piste[l] >= 0) f += if (secured[l]) ON_PISTE else ON_CLOSED
             }
             return f
         }
@@ -687,11 +706,15 @@ object Freeride {
             var over35 = 0f
             var forest = 0f
             var onPiste = 0f
+            var onClosed = 0f
+            var stretch = 0f
+            var closedStretch = 0f
             var minutes = 0f
             var steep = -1
             var steepX = xy[0]
             var steepY = xy[1]
             val byRef = HashMap<String, Float>()
+            val closedRefs = HashMap<String, Float>()
             for (k in 0 until xy.size / 2 - 1) {
                 cells(t, xy[2 * k], xy[2 * k + 1], xy[2 * k + 2], xy[2 * k + 3]) { i, d, x, y ->
                     val l = local(i)
@@ -702,11 +725,19 @@ object Freeride {
                     if (sl >= 35) over35 += d
                     val trees = t.has(i, Terrain.FOREST)
                     if (trees) forest += d
-                    val on = !free[l] && piste[l] >= 0
+                    val run = !free[l] && piste[l] >= 0
+                    val on = run && secured[l]
                     if (on) {
                         onPiste += d
                         refs[piste[l]].takeIf { it.isNotEmpty() }?.let { byRef[it] = (byRef[it] ?: 0f) + d }
                     }
+                    // On a closed run: how long at a stretch, crossing it or following it.
+                    if (run && !on) {
+                        onClosed += d
+                        stretch += d
+                        closedStretch = max(closedStretch, stretch)
+                        refs[piste[l]].takeIf { it.isNotEmpty() }?.let { closedRefs[it] = (closedRefs[it] ?: 0f) + d }
+                    } else if (d > 0f) stretch = 0f
                     minutes += d / if (trees) SPEED_FOREST else if (on) SPEED_PISTE else SPEED_OPEN
                     length += d
                     true
@@ -717,6 +748,7 @@ object Freeride {
                 xy, slopes, length, drop, max(0, steep), steepX, steepY, over30, over35,
                 if (length > 0) forest / length else 0f, max(1, ceil(minutes).toInt()), onPiste,
                 byRef.entries.sortedByDescending { it.value }.map { it.key },
+                onClosed, closedStretch, closedRefs.entries.sortedByDescending { it.value }.map { it.key },
             )
         }
     }

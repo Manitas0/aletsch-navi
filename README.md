@@ -20,7 +20,7 @@ Braucht Android 8.0 oder neuer.
   - **Verkehrsmittel** selbst wählen: Lifte und Talbahnen immer; dazu Pisten (alle, ohne Schwarz oder nur blau), der Zug im Tal (Mörel, Betten, Lax, Fiesch) und Winterwanderwege. Am Anfang nur **Lifte & Pisten**.
   - Geht ein Ziel nur mit dem Zug oder zu Fuss, sagt die Navi das, mit der Ankunftszeit, und nimmt es auf einen Tipp dazu.
   - Start per GPS: Die App erkennt, ob du bei einer Station bist (inkl. Fussweg zur Talstation), auf einer Piste fährst oder in einem Lift sitzt. Auf Piste oder Lift geht die Route ab deren Ende weiter.
-  - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten.
+  - Geplant wird nur über offene Lifte und Pisten, mit Warten auf Öffnungszeiten. Die Talbahnen (Mörel, Betten, Fiesch) fahren nach ihrem Fahrplan: nächste und letzte Fahrt, je nach Wochentag.
   - Ist ein Ziel nicht erreichbar, steht da warum (z. B. „Geschlossen: Lift X“).
 - **Restaurants**: 47 Restaurants, Cafés und Bars nahe den Stationen, suchbar nach Name, „Pizza“, „Bar“ oder Ort. Jedes geht als Ziel, als Start oder zum **Einkehren** unterwegs:
   - Pause wählen (15 Min bis 3 h). Die Navi rechnet Pause und Fussweg ein, sagt, ob du dein Ziel danach noch erreichst, und bis wann du spätestens weiter musst.
@@ -36,10 +36,11 @@ Braucht Android 8.0 oder neuer.
   - Lawinenstufe aus dem Bulletin wählen; Start antippen (ein Lift gilt ab seiner Bergstation, oder dein Standort), dann eine Station oder Piste als Ziel.
   - Die Linie führt nur abwärts (nie mehr als 3 m über ihren tiefsten Punkt davor), nie über die Grenze der Stufe (1: 40°, 2: 35°, 3: 30°; ab Stufe 4 keine Linie) und hält 20 m Abstand zu steilerem Gelände. Schutzgebiete, Seen und Häuser meidet sie, Wald ist langsamer.
   - Sie führt durchs offene Gelände, nicht über die Pisten. Nur wo das Gelände daneben zu steil ist, nimmt sie eine offene Piste, die der Pistendienst sichert (laut Bericht von heute, von 9 bis 17 Uhr), und sagt, wie viel davon: „Abseits geht es hier kaum: 950 m auf Pisten (Nr. 70)“.
+  - Gesperrte Pisten, und nach 17 Uhr alle, quert sie nur, auf höchstens 60 m, und sagt welche. Geht es nur entlang einer gesperrten Piste, gibt es keine Linie.
   - Bis zu drei Linien, die eigene Wege gehen, jede mit ihrer Nummer auf der Karte und dem, was sie auszeichnet: kürzeste, flachste, wenig Piste, wenig Wald, oder wo sie verläuft. Die Linien sind geglättet, wie man sie fährt.
   - Dazu Länge, Höhenmeter, Minuten, steilste Stelle abseits der Pisten und Meter über 30°. Wäre es über steilere Hänge viel direkter, steht das auch da.
   - Gibt es keine Linie, steht warum. Ist es zu steil, steht da, wie steil es mindestens wird, die Stelle ist rot markiert, und ab welcher Lawinenstufe es eine Linie gäbe: von Riederalp nach Mörel z. B. erst bei Stufe 1, weil die Hänge unter der Riederalp bis 38° steil sind.
-  - **Keine Empfehlung.** Schnee, Lawinen, Wechten, Felsen unter dem Schnee und Sperrungen kennt die App nicht. Nur mit Lawinenausrüstung, Erfahrung und dem aktuellen Bulletin.
+  - **Keine Empfehlung.** Schnee, Lawinen, Wechten, Felsen unter dem Schnee und Sperrungen vor Ort (z. B. Sprengungen) kennt die App nicht. Nur mit Lawinenausrüstung, Erfahrung und dem aktuellen Bulletin.
 - **Status**: Die Schlittelpiste, und was jetzt offen ist: Lifte, Pisten, Schlittel- und Winterwanderwege und Restaurants, nach Riederalp, Bettmeralp und Fiesch-Eggishorn.
 - **Warnungen**: Auf Wunsch 15 Minuten bevor ein Lift deiner Route schliesst – als Alarm, also pünktlich, auch wenn das Handy in der Tasche schläft. Nach einem Neustart des Handys werden sie wieder gestellt.
 - **Widget**: Schlittelpiste offen/zu und wie viele Lifte und Pisten jetzt offen sind.
@@ -50,12 +51,13 @@ Braucht Android 8.0 oder neuer.
 
 - Die Zeiten sind Schätzungen: auf der Piste aus ihrer Länge und Schwierigkeit, zu Fuss nach DIN 33466 (wie die Zeiten von SchweizMobil). Pisten zählen nur von 9 bis 17 Uhr.
 - Der Zug fährt nach dem Fahrplan 2026/27 der Matterhorn Gotthard Bahn (sonntags nach dem Sonntagsfahrplan). Bauarbeiten und Ausfälle kennt die App nicht.
-- Die Talbahnen (Mörel, Betten, Fiesch) haben im Bericht keine Betriebszeiten. Die App nimmt 6 bis 23 Uhr an; dort steht „Fahrplan prüfen“.
+- Die Talbahnen (Mörel, Betten, Fiesch) fahren nach dem Winterfahrplan 2026/27 der Aletsch Bahnen, nach Wochentag; Feiertage wie ihr Wochentag. Sonderfahrten, Ausfälle und Revisionen kennt die App nicht, und ob eine Talbahn heute fährt, sagt der Bericht.
+- Den Schräglift Q nimmt die App jeden Tag von 6 bis 22 Uhr, wie der Bericht; freitags und samstags fährt er laut seiner Notiz bis 23 Uhr.
 - Restaurants und Öffnungszeiten stammen aus OpenStreetMap (Stand Dezember 2026) und können veraltet sein; Feiertage und Saisonpausen kennt die App nur, wo OpenStreetMap sie nennt.
 - Die Karte zeigt keine Höhenlinien.
 - Die Buchstaben der Pistenvarianten (z. B. 12a, 45b) stehen nicht alle in OpenStreetMap; wo sie fehlen, sind sie nach dem Pistenplan der Aletsch Arena zugeordnet.
 - Freeride rechnet mit 10-m-Zellen: Kleine Felsstufen, Rinnen und Mulden können fehlen. Pisten sind 30 m breit angenommen. Ob eine Piste gesichert ist, weiss die App nur aus dem Bericht; ohne Bericht von heute und nach 17 Uhr zählt keine Piste als gesichert. Die Linie ist ein Experiment und ersetzt weder Lawinenbulletin noch Ausbildung oder Bergführer.
-- Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von BAV und swisstopo, Winterwanderwege von ASTRA, Gelände von swisstopo.
+- Daten: Statusbericht von aletscharena.ch. Pisten- und Liftverläufe von © OpenStreetMap-Mitwirkenden (ODbL), Stationen von BAV und swisstopo, Winterwanderwege von ASTRA, Gelände von swisstopo, Fahrpläne von opentransportdata.swiss.
 - Keine offizielle App der Aletsch Arena.
 
 ## Selbst bauen

@@ -66,7 +66,7 @@ class FreerideTest {
      * never more than 3 m above its lowest point so far (12 m on an open run, which is made to be skied); and it ends at
      * the goal.
      */
-    private fun assertKeepsTheRules(l: FreerideResult.Line, from: String, to: String, limit: Int) {
+    private fun assertKeepsTheRules(l: FreerideResult.Line, from: String, to: String, limit: Int, runs: Set<Int> = secured) {
         val goal = pts(to)
         // Near the ends (the cells within 60 m of the start's and the goal's cells) houses and steep ground close by count not.
         val near = HashSet<Int>()
@@ -80,7 +80,7 @@ class FreerideTest {
         for (k in 0 until l.xy.size / 2 - 1) {
             val whole = Freeride.cells(t, l.xy[2 * k], l.xy[2 * k + 1], l.xy[2 * k + 2], l.xy[2 * k + 3]) { i, metres, x, y ->
                 touched++
-                val run = i in secured
+                val run = i in runs
                 assertTrue("water at $x $y", !t.has(i, Terrain.WATER))
                 if (!run) {
                     assertTrue("protected at $x $y", !t.has(i, Terrain.PROTECTED))
@@ -256,6 +256,33 @@ class FreerideTest {
         assertTrue(bh3[0].maxSlope <= 30 && bh3[0].over35 == 0f && bh3[0].length > bh2.length)
         val high = plan("BH", "BA", Danger.HIGH)
         assertTrue(high is FreerideResult.None && "4 und 5" in high.why)
+    }
+
+    /**
+     * Closed runs (after hours all of them) are closed to everyone: a line crosses one only where it must and never follows
+     * it, and says so; where only a closed run leads down, there is no line.
+     */
+    @Test fun closedRunsAreOnlyCrossed() {
+        val closed = tracks.map { Freeride.Track(it.ref, it.xy, false) }
+        fun plan(from: String, to: String, d: Danger, tr: List<Freeride.Track>): FreerideResult {
+            val s = pts(from).first()
+            return Freeride.plan(t, s.first, s.second, pts(to), d, tr)
+        }
+        val night = plan("MF", "RA", Danger.MODERATE, closed) as FreerideResult.Lines
+        for (l in night.all) {
+            assertKeepsTheRules(l, "MF", "RA", 35, runs = emptySet())
+            assertTrue("${l.closedStretch}", l.closedStretch <= 60f)
+            assertEquals(0f, l.onPiste, 0f)
+        }
+        // By day the same line may run on open runs; at night it crosses them at most.
+        val day = lines("MF", "RA", Danger.MODERATE).first()
+        assertTrue(day.onPiste > 0f && night.all.first().onClosed < day.onPiste)
+        // From the Eggishorn to the Flesch only run 70 leads down past the steep ground: closed, there is no line.
+        val eggishorn = plan("EH", "FL", Danger.MODERATE, closed)
+        assertTrue("$eggishorn", eggishorn is FreerideResult.None)
+        // Lines that cross a closed run name it.
+        val crossing = night.all.filter { it.onClosed > 0f }
+        assertTrue(crossing.isNotEmpty() && crossing.all { it.closedPistes.isNotEmpty() })
     }
 
     /** Every line, from every top station to the villages below, at every level the app plans for, keeps the rules. */

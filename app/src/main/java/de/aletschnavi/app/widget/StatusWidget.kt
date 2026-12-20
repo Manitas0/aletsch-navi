@@ -53,7 +53,7 @@ class StatusWidget : GlanceAppWidget() {
         val s = snap?.status
         val open = s?.run == "open"
         val ski = now >= Network.RUN_HOURS.first && now < Network.RUN_HOURS.last
-        val lifts = s?.lifts?.count { it.openAt(now) } ?: 0
+        val lifts = s?.lifts?.count { it.openAt(now, java.time.LocalDate.now(AppViewModel.ZURICH).dayOfWeek.value) } ?: 0
         val slopes = s?.slopes?.count { it.open } ?: 0
         val muted = GlanceTheme.colors.onSurfaceVariant
         val ink = GlanceTheme.colors.onSurface

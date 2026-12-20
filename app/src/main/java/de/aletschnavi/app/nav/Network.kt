@@ -196,6 +196,99 @@ object Network {
     /** When the last train of the day leaves [a] for [b]. */
     fun lastTrain(a: String, b: String, sunday: Boolean = false): Int? = trains(a, b, sunday).maxOfOrNull { it.first }
 
+    /**
+     * The cable cars from the valley, which the status page gives no hours (Aletsch Bahnen, timetable 2026/27 from
+     * opentransportdata.swiss, as in the week of 11 January 2027): a line per way with the codes of its lifts and its
+     * stations in order; the minutes from the first station to each of the others; and the runs, by when each leaves the
+     * station where it begins, or the span of minutes in which a gondola leaves at any minute ("0903-1703"). A run with
+     * other minutes has them after "=" ("-" where it does not stop or has not begun), one that does not run every day its
+     * days after "@" (Mo Di Mi Do Fr Sa So). A holiday runs as the weekday it falls on. The widget has the same lines.
+     */
+    private val VALLEY = """
+        A1 A2 MO RM RA | 0 5 14 | 0703@Di-So 0703-0901@Mo 0739@Di-So 0803@Di-So 0839@Di-So 0903-1703@Di-So 0903-1801@Mo 1739@Di-So 1803 1839 1903 1939 2003 2139 2320=0,5,-@Mo-Sa 2345=0,5,-@So
+        A1 A2 RA RM MO | 0 5 14 | 0600=-,0,5 0633=-,0,5 0639=0,9,14@Mo 0703@Di-So 0703-0901@Mo 0739@Di-So 0803@Di-So 0839@Di-So 0903-1703@Di-So 0903-1801@Mo 1739@Di-So 1803 1839 1903 1939 2003 2139
+        A3 MO GR RA | 0 4 12 | 0552 0639 0703 0739 0803 0839 0903 0939=0,4,10 1003 1039=0,-,10 1103 1139 1203 1239=0,-,10 1303 1339=0,-,10 1403 1439=0,-,10 1503 1539=0,-,10 1603 1639 1703 1739=0,4,10 1803 1839 1903 1939 2003 2039 2103=0,4,10 2203 2305@Mo-Sa 2330@So
+        A3 RA GR MO | 0 4 12 | 0552 0639 0703 0739 0803 0839 0903 0939=0,4,10 1003 1039=0,-,10 1103 1139 1203 1239=0,-,10 1303 1339=0,-,10 1403 1439=0,-,10 1503 1539=0,-,10 1603 1639 1703 1739=0,4,10 1803 1839 1903 1939 2003 2039 2103 2203 2305@Mo-Sa 2330@So
+        H1 BT BD | 0 4 | 0620 0650 0720 0750 0820 0850 0920 0950 1020 1050 1120 1150 1220 1250 1320 1350 1420 1450 1520 1550 1620 1650 1720 1750 1820 1850 1920 1950 2020 2050 2120 2150 2220 2245 2315@Mo-Sa 2336=0,3@So
+        H1 BD BT | 0 4 | 0552 0632 0702 0732 0802 0832 0902 0932 1002 1032 1102 1132 1202 1232 1302 1332 1402 1432 1502 1532 1602 1632 1702 1732 1802 1832 1902 1932 2002 2032 2102 2132 2202 2232 2257 2327@Mo-Sa 2345@So
+        H2 BD BA | 0 5 | 0545 0625 0655 0725 0755 0825 0855 0925 0955 1025 1055 1125 1155 1225 1255 1325 1355 1425 1455 1525 1555 1625 1655 1725 1755 1825 1855 1925 1955 2025 2055 2125 2155 2225 2250 2320@Mo-Sa 2340@So
+        H2 BA BD | 0 5 | 0545 0625 0655 0725 0755 0825 0855 0925 0955 1025 1055 1125 1155 1225 1255 1325 1355 1425 1455 1525 1555 1625 1655 1725 1755 1825 1855 1925 1955 2025 2055 2125 2155 2225 2250 2320@Mo-Sa 2340=0,4@So
+        H3 BT BA | 0 7 | 0550@Sa 0620@Sa 0650@Sa 0720@Sa 0750 0820 0850 0920 0950 1020 1050 1120 1150 1220 1250 1320 1350 1420 1450 1520 1550 1620 1650 1720 1750 1820@Fr-So 1850@Fr-So 1920@Fr-So 1950@Fr-So 2020@Fr-Sa 2050@Fr-Sa 2120@Fr 2150@Fr
+        H3 BA BT | 0 7 | 0550@Sa 0620@Sa 0650@Sa 0720@Sa 0750 0820 0850 0920 0950 1020 1050 1120 1150 1220 1250 1320 1350 1420 1450 1520 1550 1620 1650 1720 1750 1820@Fr-So 1850@Fr-So 1920@Fr-So 1950@Fr-So 2020@Fr-Sa 2050@Fr-Sa 2120@Fr 2150@Fr
+        R1 FI FA | 0 10 | 0715-1729 1830 1930 2135
+        R1 FA FI | 0 10 | 0715-1729 1830 1930 2135
+    """.trimIndent()
+
+    /**
+     * A run of a cable car from the valley, or a gondola's runs one a minute from [from] to [to]: by lifts [lifts], through
+     * [stops], [after] minutes after leaving its first station at each (-1 where it does not stop), on [days] (1 Monday … 7 Sunday).
+     */
+    class Run(val lifts: List<String>, val stops: List<String>, val from: Int, val to: Int, val after: IntArray, val days: Set<Int>)
+
+    private val WEEKDAYS = listOf("Mo", "Di", "Mi", "Do", "Fr", "Sa", "So")
+
+    val RUNS: List<Run> = run {
+        fun min(hhmm: String) = hhmm.take(2).toInt() * 60 + hhmm.drop(2).toInt()
+        fun minutes(list: String) = list.split(" ", ",").map { it.toIntOrNull() ?: -1 }.toIntArray()
+        fun days(s: String): Set<Int> = if (s.isEmpty()) (1..7).toSet() else s.split(",").flatMap { part ->
+            val ends = part.split("-").map { WEEKDAYS.indexOf(it) + 1 }
+            (ends.first()..ends.last()).toList()
+        }.toSet()
+        VALLEY.lines().map { it.trim() }.filter { it.isNotEmpty() }.flatMap { line ->
+            val (head, usual, runs) = line.split("|").map { it.trim() }
+            val heads = head.split(" ")
+            val lifts = heads.filter { c -> c.any { it.isDigit() } }
+            val stops = heads.filter { c -> c.none { it.isDigit() } }
+            runs.split(" ").map { token ->
+                val body = token.substringBefore("@")
+                val span = body.substringBefore("=").split("-").map(::min)
+                val after = body.substringAfter("=", "").ifEmpty { usual }
+                Run(lifts, stops, span.first(), span.last(), minutes(after), days(token.substringAfter("@", "")))
+            }
+        }
+    }
+
+    /** Whether lift [lift] runs by the timetable of the cable cars from the valley. */
+    fun inValley(lift: String): Boolean = RUNS.any { lift in it.lifts }
+
+    /** The runs of lift [lift] from [a] to [b] on weekday [day] (1 Monday … 7 Sunday): the first and last minute each leaves [a], and the ride. */
+    private fun valleyRuns(lift: String, a: String, b: String, day: Int): List<Triple<Int, Int, Int>> = RUNS.mapNotNull { r ->
+        val i = r.stops.indexOf(a)
+        val j = r.stops.indexOf(b)
+        if (lift in r.lifts && day in r.days && i >= 0 && j > i && r.after[i] >= 0 && r.after[j] > r.after[i])
+            Triple(r.from + r.after[i], r.to + r.after[i], r.after[j] - r.after[i]) else null
+    }
+
+    /** The next run of lift [lift] from [a] to [b] at minute [t] or later on weekday [day]: when it leaves and when it arrives; null after the last. */
+    fun valley(lift: String, a: String, b: String, t: Int, day: Int): Pair<Int, Int>? =
+        valleyRuns(lift, a, b, day).filter { it.second >= t }.map { (first, _, ride) -> maxOf(t, first).let { it to it + ride } }
+            .minWithOrNull(compareBy({ it.first }, { it.second }))
+
+    /** When the last run of lift [lift] of the day leaves [a] for [b]. */
+    fun lastValley(lift: String, a: String, b: String, day: Int): Int? = valleyRuns(lift, a, b, day).maxOfOrNull { it.second }
+
+    /**
+     * The runs of lift [lift] on weekday [day] that serve its own stations: of a gondola with a middle station, each lift
+     * is its own stretch (A1 Mörel – Ried-Mörel, A2 Ried-Mörel – Riederalp West).
+     */
+    private fun liftRuns(lift: String, day: Int): List<Run> {
+        val pairs = EDGES.filter { it.kind == Kind.LIFT && lift in it.groups[0] }.map { it.a to it.b }
+        return RUNS.filter { r ->
+            lift in r.lifts && day in r.days && pairs.any { (a, b) ->
+                val i = r.stops.indexOf(a)
+                val j = r.stops.indexOf(b)
+                i >= 0 && j > i && r.after[i] >= 0 && r.after[j] > r.after[i]
+            }
+        }
+    }
+
+    /** The next departure of lift [lift] at minute [t] or later on weekday [day], from where its runs begin; null after the last. */
+    fun nextValley(lift: String, t: Int, day: Int): Int? = liftRuns(lift, day).filter { it.to >= t }.minOfOrNull { maxOf(t, it.from) }
+
+    /** When lift [lift] runs on weekday [day]: from its first departure to its last, from where its runs begin; null without a timetable. */
+    fun valleyHours(lift: String, day: Int): IntRange? =
+        liftRuns(lift, day).takeIf { it.isNotEmpty() }?.let { runs -> runs.minOf { it.from }..runs.maxOf { it.to } }
+
     val EDGES: List<Edge> = MAP.split(";").map { it.trim() }.filter { it.isNotEmpty() }.flatMap { e ->
         val (ids, way, min) = e.split(" ")
         val both = way.contains("<>")
@@ -210,4 +303,18 @@ object Network {
         if (both) listOf(one, one.copy(a = b, b = a)) else listOf(one)
     }
     val OUT: Map<String, List<Edge>> = EDGES.groupBy { it.a }
+
+    /**
+     * The network as one sees what stands in the way: the runs into and out of each hub joined into one way (not back the
+     * way it came), as the widget has them, so that two closed runs on one way down count once. From a hub, its own runs.
+     */
+    val THROUGH: Map<String, List<Edge>> = run {
+        val hubs = listOf("AJ", "HB", "BB", "ZB")   // the hubs of [PLACES], in the widget's order
+        val joined = hubs.fold(EDGES) { es, h ->
+            es.filter { it.a != h && it.b != h } + es.filter { it.b == h }.flatMap { i ->
+                es.filter { o -> o.a == h && o.b != i.a }.map { o -> Edge(i.kind, i.groups + o.groups, i.a, o.b, i.min + o.min) }
+            }
+        }
+        (joined + EDGES.filter { it.a in hubs }).groupBy { it.a }
+    }
 }

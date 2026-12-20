@@ -206,7 +206,7 @@ class ScreenshotTest {
     /** A lift tapped, in the dark. */
     @Test fun mapLiftTapped() {
         val u = ui(Query(), now = 630)
-        val m = Live.lifts(mapAssets.ski, u.snapshot!!.status, 630).first { it.code == "M" }
+        val m = Live.lifts(mapAssets.ski, u.snapshot!!.status, 630, 5).first { it.code == "M" }
         mapShot("25_map_lift_dark", u, lat = 46.4000, lon = 8.0700, dpPerM = 0.16f, pick = Pick.OfLift(m), dark = true)
     }
 

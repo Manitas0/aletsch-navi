@@ -358,8 +358,8 @@ fun buildUi(
     }
     val status = snap?.status
     val ski = status?.let { Ski(it.lifts, it.slopes, it.walks) }
-    val sunday = day.dayOfWeek == java.time.DayOfWeek.SUNDAY
-    val planner = ski?.let { Planner(it, Options(q.pace.factor, q.levels, q.means, sunday)) }
+    val weekday = day.dayOfWeek.value
+    val planner = ski?.let { Planner(it, Options(q.pace.factor, q.levels, q.means, weekday)) }
     // At a place to eat on the way, the walk there and back belongs to the stop; at the goal, the walk there comes last.
     val viaWalk = viaSpot?.food?.let { viaSpot.walk } ?: 0
     val minStay = 2 * viaWalk
@@ -424,7 +424,7 @@ fun buildUi(
         val stops = stopsFrom(startKey!!)
         planner.needs(stops, startAt, listOf(stay))?.let { add ->
             needs = add
-            altArrival = Planner(ski, Options(q.pace.factor, q.levels, q.means + add, sunday)).legs(stops, startAt, listOf(stay))?.end?.plus(goalWalk)
+            altArrival = Planner(ski, Options(q.pace.factor, q.levels, q.means + add, weekday)).legs(stops, startAt, listOf(stay))?.end?.plus(goalWalk)
         }
     }
     val arrival = (plan as? Plan.Route)?.let { it.end + goalWalk }

@@ -13,8 +13,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
- * The Kotlin planner finds the same routes as the widget's JavaScript, for every pair of places,
- * at 9:00, 10:00, 16:15 and 22:00, with the real state of tonight and with all open (expected_routes.tsv comes from the widget).
+ * The Kotlin planner finds the same routes as the widget's JavaScript, for every pair of places, at 5:00, 9:00, 10:00,
+ * 16:15, 22:00 and 23:20 on a Monday, with the real state of the saved page and with all open; and between the places
+ * the cable cars from the valley reach on Fridays, Saturdays and Sundays (expected_routes.tsv comes from the widget).
  */
 class PlannerTest {
     private fun resource(name: String) = javaClass.classLoader!!.getResource(name)!!.readText(Charsets.UTF_8)
@@ -27,13 +28,30 @@ class PlannerTest {
         s.edge.a + ">" + s.edge.b, s.ready, s.dep, s.arr, s.close ?: "-", s.lift?.id ?: "",
     ).joinToString(":")
 
+    /**
+     * The widget joins the runs that meet where no station is (a hub) into one step: the app shows the hub as a stop. For
+     * the comparison, the app's steps through a hub joined the same way.
+     */
+    private fun joined(steps: List<Step>): List<Step> {
+        val hubs = de.aletschnavi.app.nav.Network.PLACES.filter { it.hub }.map { it.key }.toSet()
+        val out = ArrayList<Step>()
+        for (s in steps) {
+            val last = out.lastOrNull()
+            if (last != null && last.edge.kind == Kind.RUN && s.edge.kind == Kind.RUN && last.edge.b in hubs && s.edge.a == last.edge.b) {
+                out[out.lastIndex] = last.copy(edge = last.edge.copy(groups = last.edge.groups + s.edge.groups, b = s.edge.b, min = last.edge.min + s.edge.min), arr = s.arr, slopes = last.slopes + s.slopes)
+            } else out += s
+        }
+        return out
+    }
+
     @Test
     fun `finds the same routes as the widget`() {
         var checked = 0
         resource("expected_routes.tsv").lines().filter { it.isNotBlank() }.forEach { line ->
             val (mode, at, pace, way, end, rest) = line.split("\t")
             val ski = if (mode == "all") real.allOpen() else real
-            val planner = Planner(ski, Options(pace = pace.toDouble()))
+            // "real5", "real6", "real7": another weekday (Friday, Saturday, Sunday); else Monday.
+            val planner = Planner(ski, Options(pace = pace.toDouble(), day = mode.removePrefix("real").toIntOrNull() ?: 1))
             val stops = way.split(">").map { listOf(it) }
             val r = planner.legs(stops, at.toInt())
             if (end == "-1") {
@@ -41,7 +59,7 @@ class PlannerTest {
                 assertEquals("$line: why", rest, planner.whyShut(stops, at.toInt()))
             } else {
                 assertEquals("$line: end", end.toInt(), r?.end)
-                assertEquals("$line: steps", rest, r!!.steps.joinToString(" | ") { enc(it) })
+                assertEquals("$line: steps", rest, joined(r!!.steps).joinToString(" | ") { enc(it) })
             }
             checked++
         }

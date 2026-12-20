@@ -632,7 +632,10 @@ private fun partsOf(ui: Ui, plan: Plan.Route): List<Part> {
         parts += when (s.edge.kind) {
             Kind.LIFT -> Part.Way(
                 styleOf(Kind.LIFT, emptyList()), AppIcons.Gondola, "Lift ${s.lift?.id ?: ""}".trim(),
-                listOfNotNull(waitText(s), s.close?.let { "fährt bis ${hhmm(it)}" } ?: "Fahrplan prüfen").joinToString(", "),
+                // A cable car from the valley runs by its timetable: its ride, and when the last one leaves.
+                if (s.lift?.timetable == true && s.close != null)
+                    listOfNotNull(waitText(s), "${s.arr - s.dep} Min Fahrt laut Fahrplan", "letzte Fahrt ${hhmm(s.close)}").joinToString(", ")
+                else listOfNotNull(waitText(s), s.close?.let { "fährt bis ${hhmm(it)}" } ?: "Fahrplan prüfen").joinToString(", "),
             )
             Kind.RUN -> Part.Way(
                 styleOf(Kind.RUN, s.slopes), AppIcons.Ski, runTitle(s.slopes),
