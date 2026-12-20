@@ -184,7 +184,7 @@ private fun liftState(l: Lift, now: Int, day: Int): Pair<String, Boolean> {
 private fun LazyListScope.liftItems(lifts: List<Lift>, now: Int, day: Int, onlyOpen: Boolean) {
     val shown = if (onlyOpen) lifts.filter { it.openAt(now, day) } else lifts
     if (shown.isEmpty()) return empty(if (lifts.isEmpty()) "Der Bericht nennt keine Lifte." else "Gerade ist kein Lift offen.")
-    shown.groupBy(::areaOfLift).toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+    shown.groupBy(::areaOfLift).byArea().forEach { (area, list) ->
         areaHeader(area.label, "lifts-${area.name}")
         items(list, key = { "lift-" + it.id + it.name }) { l ->
             val (state, on) = liftState(l, now, day)
@@ -205,7 +205,7 @@ private fun LazyListScope.slopeItems(slopes: List<Slope>, now: Int, onlyOpen: Bo
         else -> "Heute ist keine Piste offen."
     })
     if (!skiNow(now)) empty("Pisten sind von 9 bis 17 Uhr offen und gesichert. Die Liste zeigt den Stand von heute.")
-    shown.groupBy(::areaOfSlope).toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+    shown.groupBy(::areaOfSlope).byArea().forEach { (area, list) ->
         areaHeader(area.label, "slopes-${area.name}")
         items(list, key = { "slope-" + it.id + it.name + it.km }) { p ->
             StatusRow(
@@ -236,7 +236,7 @@ private fun LazyListScope.wayItems(sleds: List<Slope>, walks: List<Slope>, onlyO
 private fun LazyListScope.foodItems(foods: List<Food>, day: Day, now: Int, onGoTo: (String) -> Unit) {
     if (foods.isEmpty()) return empty("Keine Restaurants geladen.")
     empty("Tippe auf ein Restaurant, und die Navi plant den Weg dorthin. Öffnungszeiten laut OpenStreetMap, ohne Gewähr.")
-    foods.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.toSortedMap(compareBy { it.ordinal }).forEach { (area, list) ->
+    foods.sortedBy { Planner.fold(it.label) }.groupBy { areaOfPlace(it.place) }.byArea().forEach { (area, list) ->
         areaHeader(area.label, "food-${area.name}")
         items(list, key = { "food-" + it.id }) { f ->
             val now2 = foodNow(f, day, now)

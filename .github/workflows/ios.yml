@@ -24,6 +24,9 @@ jobs:
   build:
     runs-on: macos-15
     timeout-minutes: 100
+    defaults:
+      run:
+        shell: bash   # with pipefail: a failed build fails its step, also through tee
     env:
       DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
       RELEASE: ${{ contains(github.event.head_commit.message, '[ios-release]') }}
@@ -67,8 +70,8 @@ jobs:
           xcodebuild -project ios/iosApp/AletschNavi.xcodeproj -scheme AletschNavi -configuration Debug \
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
             ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > out/xcode-sim.log 2>&1 || true
-          grep -E "error:|BUILD (SUCCEEDED|FAILED)" out/xcode-sim.log | head -80 || true
-          test -d build/sim/Build/Products/Debug-iphonesimulator/AletschNavi.app
+          grep -E "error:|e: |BUILD (SUCCEEDED|FAILED)" out/xcode-sim.log | head -80 || true
+          test -f build/sim/Build/Products/Debug-iphonesimulator/AletschNavi.app/AletschNavi
 
       - name: Screens on the simulator
         if: steps.sim.outcome == 'success'
@@ -106,9 +109,9 @@ jobs:
           xcodebuild -project ios/iosApp/AletschNavi.xcodeproj -scheme AletschNavi -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > out/xcode-device.log 2>&1 || true
-          grep -E "error:|BUILD (SUCCEEDED|FAILED)" out/xcode-device.log | head -80 || true
+          grep -E "error:|e: |BUILD (SUCCEEDED|FAILED)" out/xcode-device.log | head -80 || true
           APP=build/dev/Build/Products/Release-iphoneos/AletschNavi.app
-          test -d "$APP"
+          test -f "$APP/AletschNavi"
           mkdir -p Payload
           cp -R "$APP" Payload/
           zip -qry out/Aletsch-Navi-iOS.ipa Payload
@@ -119,9 +122,19 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          gh release delete ios-v2.2 --yes --cleanup-tag --repo "${{ github.repository }}" || true
           gh release create ios-v2.2 out/Aletsch-Navi-iOS.ipa --repo "${{ github.repository }}" --target "${{ github.sha }}" \
-            --title "Aletsch Navi 2.2 für iPhone" --notes-file ios/RELEASE.md \
-          || gh release upload ios-v2.2 out/Aletsch-Navi-iOS.ipa --clobber --repo "${{ github.repository }}"
+            --title "Aletsch Navi 2.2 für iPhone" --notes-file ios/RELEASE.md
+
+      - name: No release before its time
+        if: env.RELEASE != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # The first run made a release with an empty .ipa: it goes again until a real release replaces it.
+          if gh release view ios-v2.2 --repo "${{ github.repository }}" --json assets --jq '.assets[].size' 2>/dev/null | awk '$1 < 1000000 {bad=1} END {exit !bad}'; then
+            gh release delete ios-v2.2 --yes --cleanup-tag --repo "${{ github.repository }}"
+          fi
 
       - name: Publish results
         if: always()

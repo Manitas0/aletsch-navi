@@ -169,17 +169,15 @@ class IosHost : Host {
         listOf("alerts.day", "alerts.goal", "alerts.name", "alerts.times").forEach { defaults.removeObjectForKey(it) }
     }
 
-    /** Asks for notifications, then [then] on the main thread; once refused, the app's settings open. */
+    /**
+     * Asks for notifications, then [then] on the main thread. Refused once, iOS asks no more: from the second time on
+     * the app's settings open, where notifications can be allowed.
+     */
     fun askAlerts(then: () -> Unit) {
-        val center = UNUserNotificationCenter.currentNotificationCenter()
-        center.getNotificationSettingsWithCompletionHandler { settings ->
-            if (settings?.authorizationStatus == UNAuthorizationStatusDenied) {
-                dispatch_async(dispatch_get_main_queue()) { openSettings() }
-            } else {
-                center.requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { granted, _ ->
-                    if (granted) dispatch_async(dispatch_get_main_queue()) { then() }
-                }
-            }
+        val askedBefore = defaults.boolForKey("alerts.asked")
+        defaults.setBool(true, forKey = "alerts.asked")
+        UNUserNotificationCenter.currentNotificationCenter().requestAuthorizationWithOptions(UNAuthorizationOptionAlert or UNAuthorizationOptionSound) { granted, _ ->
+            dispatch_async(dispatch_get_main_queue()) { if (granted) then() else if (askedBefore) openSettings() }
         }
     }
 
