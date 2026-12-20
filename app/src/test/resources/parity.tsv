@@ -1,0 +1,687 @@
+decimal 0.0	0|0,0
+decimal 0.04	0|0,0
+decimal 0.96	1|1,0
+decimal 1.25	1|1,3
+decimal 2.5	3|2,5
+decimal 12.345	12|12,3
+decimal 1234.0	1234|1234,0
+meters 0.0	0 m
+meters 12.0	10 m
+meters 949.0	950 m
+meters 950.0	1,0 km
+meters 1234.0	1,2 km
+meters 25000.0	25,0 km
+dow 2026-12-18	5
+dow 2026-12-21	1
+dow 2027-01-01	5
+dow 2024-02-29	4
+dow 2027-03-28	7
+dow 2000-01-01	6
+zurich 2026-12-20 600	1797757200000 ZTime(day=2026-12-20, hour=10, minute=0)
+zurich 2027-03-28 180	1806199200000 ZTime(day=2027-03-28, hour=4, minute=0)
+zurich 2027-10-31 150	1824942600000 ZTime(day=2027-10-31, hour=2, minute=30)
+zurich 2027-07-01 0	1814392800000 ZTime(day=2027-07-01, hour=0, minute=0)
+stand old	Stand 17.12. 16:05
+stand today	Stand 9:58
+status	closed|11.0|35|118|7
+lift 0 A1	Mörel – Ried-Mörel|true|null|null|true
+lift 1 A2	Ried-Mörel – Riederalp West|true|null|null|true
+lift 2 A3	Mörel – Greich – Riederalp Mitte|true|null|null|true
+lift 3 B	Riederfurka Riederalp|false|9:00–16:30|540..990|false
+lift 4 C	Hohfluh Riederalp (View Point)|true|9:00–16:30|540..990|false
+lift 5 D1	Trainerlift Alpenrose I Riederalp|true|9:00–16:30|540..990|false
+lift 6 D2	Trainerlift Alpenrose II Riederalp|false|9:00–16:30|540..990|false
+lift 7 E	Riederalp – Moosfluh Riederalp (View Point)|true|9:00–16:30|540..990|false
+lift 8 F	Golmenegg Riederalp|false|9:00–16:30|540..990|false
+lift 9 G	Schweibe Riederalp|false|9:00–16:30|540..990|false
+lift 10 H1	Bettmeralp Talstation – Betten Dorf|false|null|null|true
+lift 11 H2	Betten Dorf – Bettmeralp|true|null|null|true
+lift 12 H3	Bettmeralp Talstation – Bettmeralp|true|null|null|true
+lift 13 I1	Blausee Bettmeralp|true|9:00–16:30|540..990|false
+lift 14 J1	Läger I Bettmeralp|false|9:00–16:30|540..990|false
+lift 15 J2	Läger II Bettmeralp|false|9:00–16:30|540..990|false
+lift 16 L2	Alpmatten II Bettmeralp|false|9:00–16:30|540..990|false
+lift 17 L1	Alpmatten I Bettmeralp|true|9:00–16:30|540..990|false
+lift 18 K	Tanzboden Bettmeralp|true|9:00–16:30|540..990|false
+lift 19 M	Bettmeralp – Bettmerhorn (View Point)|true|9:00–16:00|540..960|false
+lift 20 N	Schönbiel Bettmeralp|true|9:00–16:30|540..990|false
+lift 21 O	Wurzenbord Bettmeralp|false|9:00–16:30|540..990|false
+lift 22 P	Trainerlift Bettmeralp|true|9:00–16:30|540..990|false
+lift 23 Q	Schräglift Alpmatten Bettmeralp|true|6:00–22:00|360..1320|false
+lift 24 Q1	Bättmerhitta|true|10:00–16:30|600..990|false
+lift 25 R1	Fiesch – Fiescheralp|true|null|null|true
+lift 26 S1	Laxeralp I|false|9:30–16:30|570..990|false
+lift 27 S2	Laxeralp II|false|9:30–16:30|570..990|false
+lift 28 T1	Trainerlift I Fiescheralp|true|9:00–16:30|540..990|false
+lift 29 T2	Trainerlift II Fiescheralp|false|9:00–16:30|540..990|false
+lift 30 U	Flesch Fiescheralp|true|9:00–16:30|540..990|false
+lift 31 W	Heimatt Fiescheralp|true|9:15–16:30|555..990|false
+lift 32 X	Fiescheralp – Eggishorn (View Point)|false|9:30–15:50|570..950|false
+lift 33 Y	Blätz (Fieschertal)|false|10:00–16:00|600..960|false
+lift 34 Z	Talegga Fiescheralp|false|9:00–16:00|540..960|false
+slope 0 	Slope(id=, name=Gletschi-Tour, km=null, level=rot, open=false)
+slope 1 83b	Slope(id=83b, name=Die Abfahrt, km=null, level=Skiroute, open=false)
+slope 2 83c	Slope(id=83c, name=Die Abfahrt, km=null, level=Skiroute, open=false)
+slope 3 83a	Slope(id=83a, name=Die Abfahrt, km=null, level=Skiroute, open=false)
+slope 4 	Slope(id=, name=Gletscher-Panorama-Tour, km=null, level=rot, open=false)
+slope 5 1a	Slope(id=1a, name=Riederhoru, km=0.7, level=Skiroute, open=false)
+slope 6 1b	Slope(id=1b, name=Riederhoru, km=0.52, level=Skiroute, open=false)
+slope 7 2	Slope(id=2, name=Reitu, km=0.8, level=rot, open=false)
+slope 8 3a	Slope(id=3a, name=Riederfurka, km=1.6, level=blau, open=false)
+slope 9 3b	Slope(id=3b, name=Riederfurka, km=0.5, level=blau, open=false)
+slope 10 4a	Slope(id=4a, name=Chiematte, km=0.3, level=rot, open=false)
+slope 11 4b	Slope(id=4b, name=Chiematte, km=0.15, level=rot, open=false)
+slope 12 4c	Slope(id=4c, name=Chiematte, km=null, level=rot, open=false)
+slope 13 6a	Slope(id=6a, name=Hohfluh, km=1.6, level=blau, open=false)
+slope 14 6b	Slope(id=6b, name=Hohfluh, km=0.9, level=blau, open=false)
+slope 15 7	Slope(id=7, name=Peterchumma, km=0.9, level=rot, open=false)
+slope 16 8a	Slope(id=8a, name=Alpmuseum, km=1.2, level=rot, open=false)
+slope 17 8b	Slope(id=8b, name=Alpmuseum, km=0.39, level=rot, open=false)
+slope 18 9	Slope(id=9, name=Schwärischbodu, km=null, level=rot, open=false)
+slope 19 10	Slope(id=10, name=Nagulschbalmu, km=1.0, level=rot, open=false)
+slope 20 11	Slope(id=11, name=Panorama, km=2.1, level=blau, open=false)
+slope 21 11a	Slope(id=11a, name=Panorama, km=null, level=blau, open=false)
+slope 22 12	Slope(id=12, name=Blausee – Chüestall, km=0.31, level=blau, open=false)
+slope 23 12a	Slope(id=12a, name=Blausee, km=3.5, level=blau, open=false)
+slope 24 12b	Slope(id=12b, name=Blausee, km=1.34, level=blau, open=false)
+slope 25 12c	Slope(id=12c, name=Blausee, km=0.4, level=blau, open=false)
+slope 26 12d	Slope(id=12d, name=Verbindung Trainerlift Alpenrose, km=0.47, level=blau, open=false)
+slope 27 12e	Slope(id=12e, name=Verbindung Golmenegg, km=0.17, level=blau, open=false)
+slope 28 	Slope(id=, name=Verbindung Moosfluh, km=0.34, level=blau, open=false)
+slope 29 13	Slope(id=13, name=Moosfluh, km=1.7, level=rot, open=false)
+slope 30 14	Slope(id=14, name=Chlännerbodu, km=0.5, level=rot, open=false)
+slope 31 15	Slope(id=15, name=Blauseehang, km=0.7, level=rot, open=false)
+slope 32 16	Slope(id=16, name=Salzgäb, km=0.7, level=Skiroute, open=false)
+slope 33 17	Slope(id=17, name=Scheene Bodu, km=0.7, level=blau, open=false)
+slope 34 18	Slope(id=18, name=Giltsteina, km=0.9, level=blau, open=false)
+slope 35 18a	Slope(id=18a, name=Giltsteina von SB Blausee Mittelstation, km=0.17, level=blau, open=false)
+slope 36 20	Slope(id=20, name=Schweibe, km=0.8, level=rot, open=false)
+slope 37 21	Slope(id=21, name=Biel, km=0.5, level=rot, open=false)
+slope 38 21	Slope(id=21, name=Biel-Aletsch 2, km=1.25, level=rot, open=false)
+slope 39 21	Slope(id=21, name=Biel-Aletsch 2, km=0.09, level=rot, open=false)
+slope 40 22	Slope(id=22, name=Aletsch-Blauseehang, km=1.21, level=rot, open=false)
+slope 41 22	Slope(id=22, name=Aletsch-Blauseehang, km=0.8, level=rot, open=false)
+slope 42 24	Slope(id=24, name=Trainerlifte Alpenrose, km=0.2, level=blau, open=false)
+slope 43 24a	Slope(id=24a, name=Trainerlifte Alpenrose, km=null, level=blau, open=false)
+slope 44 41	Slope(id=41, name=Scheene Bodu – Blausee Talstation, km=null, level=blau, open=true)
+slope 45 41a	Slope(id=41a, name=Zenischbrunnu – Scheene Bodu, km=0.33, level=blau, open=true)
+slope 46 41b	Slope(id=41b, name=Scheene Bodu – Blausee Talstation, km=0.9, level=blau, open=true)
+slope 47 41c	Slope(id=41c, name=Scheene Bodu via SL Golmenegg, km=0.21, level=blau, open=false)
+slope 48 41d	Slope(id=41d, name=Scheene Bodu via SL Schweibe, km=0.08, level=blau, open=false)
+slope 49 42	Slope(id=42, name=Läger, km=0.4, level=blau, open=true)
+slope 50 42a	Slope(id=42a, name=Verbindung Trainerlift, km=0.48, level=blau, open=true)
+slope 51 42b	Slope(id=42b, name=Läger 2, km=0.3, level=blau, open=false)
+slope 52 42c	Slope(id=42c, name=Aluette-Traverse, km=0.16, level=blau, open=true)
+slope 53 43	Slope(id=43, name=Bettmersee, km=1.2, level=blau, open=true)
+slope 54 43a	Slope(id=43a, name=Bettmersee, km=null, level=blau, open=true)
+slope 55 43b	Slope(id=43b, name=Bettmersee, km=null, level=blau, open=true)
+slope 56 43c	Slope(id=43c, name=Bettmersee, km=null, level=blau, open=true)
+slope 57 44	Slope(id=44, name=Ins Mittel, km=0.3, level=rot, open=false)
+slope 58 45a	Slope(id=45a, name=Kanzel Rot, km=1.8, level=rot, open=false)
+slope 59 45b	Slope(id=45b, name=Kanzel Blau, km=0.19, level=blau, open=true)
+slope 60 46	Slope(id=46, name=Lischa, km=0.7, level=blau, open=true)
+slope 61 46a	Slope(id=46a, name=Lischa, km=0.35, level=blau, open=false)
+slope 62 	Slope(id=, name=Verbindung Salzgäb, km=0.25, level=blau, open=true)
+slope 63 47	Slope(id=47, name=Salzgäb-Schönbiel, km=2.1, level=blau, open=true)
+slope 64 47a	Slope(id=47a, name=Bättmerhitta, km=null, level=blau, open=true)
+slope 65 47b	Slope(id=47b, name=Verbindung Kanzel, km=0.25, level=blau, open=true)
+slope 66 48	Slope(id=48, name=NEU Salzgäb-Laxeralp, km=1.18, level=blau, open=false)
+slope 67 48a	Slope(id=48a, name=NEU Salzgäb-Laxeralp, km=null, level=blau, open=false)
+slope 68 49	Slope(id=49, name=Bletter, km=1.2, level=blau, open=false)
+slope 69 50	Slope(id=50, name=Fährich, km=1.25, level=rot, open=false)
+slope 70 50	Slope(id=50, name=Fährich, km=0.9, level=blau, open=false)
+slope 71 51	Slope(id=51, name=Aletschhang, km=0.3, level=blau, open=true)
+slope 72 52	Slope(id=52, name=Bettmerhorn, km=1.6, level=rot, open=true)
+slope 73 52a	Slope(id=52a, name=Bettmerhorn, km=null, level=rot, open=true)
+slope 74 53	Slope(id=53, name=Aletsch 1, km=2.6, level=rot, open=false)
+slope 75 54	Slope(id=54, name=Aletsch 2, km=2.3, level=rot, open=false)
+slope 76 55	Slope(id=55, name=Hohbalm-Panorama, km=1.0, level=rot, open=true)
+slope 77 55	Slope(id=55, name=Hohbalm, km=1.8, level=rot, open=true)
+slope 78 55a	Slope(id=55a, name=Hohbalm, km=null, level=rot, open=true)
+slope 79 55b	Slope(id=55b, name=Hohbalm, km=null, level=rot, open=true)
+slope 80 56	Slope(id=56, name=Derby, km=0.9, level=rot, open=false)
+slope 81 57	Slope(id=57, name=Skitunnel Abfahrtsrouten, km=0.65, level=Skiroute, open=false)
+slope 82 57	Slope(id=57, name=Skitunnel Abfahrtsrouten, km=0.85, level=rot, open=false)
+slope 83 57b	Slope(id=57b, name=Verbindung Panorama, km=0.21, level=rot, open=false)
+slope 84 57b	Slope(id=57b, name=Verbindung Tunnelpiste, km=null, level=rot, open=false)
+slope 85 58	Slope(id=58, name=Fiescheralptraverse, km=0.73, level=rot, open=true)
+slope 86 59	Slope(id=59, name=Bärgeralpa, km=0.8, level=rot, open=true)
+slope 87 60	Slope(id=60, name=Schlüchpiste, km=0.55, level=rot, open=false)
+slope 88 60a	Slope(id=60a, name=Schlüchpiste, km=null, level=rot, open=false)
+slope 89 61	Slope(id=61, name=Demohang, km=0.5, level=schwarz, open=false)
+slope 90 70	Slope(id=70, name=Eggishorn, km=4.0, level=schwarz, open=false)
+slope 91 70a	Slope(id=70a, name=Flesch, km=0.27, level=schwarz, open=false)
+slope 92 	Slope(id=, name=Speedstrecke Fiescheralp, km=0.27, level=null, open=false)
+slope 93 71	Slope(id=71, name=Panorama-Bärgeralpa, km=null, level=blau, open=false)
+slope 94 71b	Slope(id=71b, name=Verbindung Panorama, km=1.22, level=blau, open=false)
+slope 95 72	Slope(id=72, name=Wilerriebi, km=2.3, level=schwarz, open=false)
+slope 96 73	Slope(id=73, name=Konkordia, km=2.3, level=rot, open=false)
+slope 97 74	Slope(id=74, name=Jungfrau, km=2.4, level=blau, open=false)
+slope 98 74a	Slope(id=74a, name=Verbindung Heimatt-Jungfrau, km=0.36, level=rot, open=false)
+slope 99 74b	Slope(id=74b, name=Silberschuss, km=0.42, level=rot, open=false)
+slope 100 75	Slope(id=75, name=Wartbiel, km=2.2, level=blau, open=false)
+slope 101 76	Slope(id=76, name=Laxeralp, km=1.5, level=rot, open=false)
+slope 102 76a	Slope(id=76a, name=Verbindung Laxeralp-Trainerlift, km=0.66, level=rot, open=false)
+slope 103 77	Slope(id=77, name=Galvera, km=1.3, level=blau, open=false)
+slope 104 78	Slope(id=78, name=Heimatt, km=3.1, level=rot, open=false)
+slope 105 79	Slope(id=79, name=Abfahrt Lax ab Galvera Tal, km=9.9, level=Skiroute, open=false)
+slope 106 80	Slope(id=80, name=Abfahrt Fiesch ab Heimatt Tal, km=null, level=Skiroute, open=false)
+slope 107 81	Slope(id=81, name=Blätz-Fieschertal, km=0.6, level=blau, open=false)
+slope 108 82	Slope(id=82, name=Heimatt-Heidis Hütte, km=3.2, level=rot, open=false)
+slope 109 83	Slope(id=83, name=Die Abfahrt, km=1.97, level=Skiroute, open=false)
+slope 110 84	Slope(id=84, name=Brunnegga, km=0.22, level=blau, open=false)
+slope 111 84a	Slope(id=84a, name=Verbindung Brunnegga, km=0.32, level=rot, open=false)
+slope 112 85	Slope(id=85, name=Stafel, km=2.11, level=blau, open=false)
+slope 113 86	Slope(id=86, name=Brunnegga Grat, km=0.53, level=rot, open=false)
+slope 114 90	Slope(id=90, name=Verbindung Konkordia, km=0.87, level=blau, open=false)
+slope 115 91	Slope(id=91, name=Trainer, km=0.4, level=blau, open=false)
+slope 116 92	Slope(id=92, name=Verbindung Laxeralp 1, km=0.62, level=blau, open=false)
+slope 117 93	Slope(id=93, name=Verbindung Laxeralp 2, km=0.2, level=blau, open=false)
+walk 0	Walk(name=Moosfluh – Hohfluh, open=false)
+walk 1	Walk(name=Hohfluh – Riederfurka, open=false)
+walk 2	Walk(name=Riederalp – Bettmeralp (Aletschpromenade), open=true)
+walk 3	Walk(name=Scheene Bodu – Riederalp (Golmenegg), open=true)
+walk 4	Walk(name=Scheene Bodu – Bettmeralp (Bettmersee), open=true)
+walk 5	Walk(name=Bettmeralp – Bättmerhitta (Herrenweg), open=true)
+walk 6	Walk(name=Fiescheralp – Bättmerhitta (Herrenweg), open=true)
+ski	222 35 4 A1,A2,A3,B,C,D1,D2,E,F,G,H1,H2,H3,I1,J1,J2,K,L1,L2,M,N,O,P,Q,Q1,R1,S1,S2,T1,T2,U,W,X,Y,Z
+piste 0 [11]	easy|17|LatLon(lat=46.390931, lon=8.041607)
+piste 1 [6]	easy|19|LatLon(lat=46.386127, lon=8.02784)
+piste 2 []	easy|11|LatLon(lat=46.390494, lon=8.061877)
+piste 3 [74a]	easy|13|LatLon(lat=46.416848, lon=8.105673)
+piste 4 [12]	easy|12|LatLon(lat=46.390806, lon=8.045498)
+piste 5 [82]	intermediate|8|LatLon(lat=46.415697, lon=8.111052)
+piste 6 []	easy|6|LatLon(lat=46.39624, lon=8.070596)
+piste 7 [45]	intermediate|14|LatLon(lat=46.403686, lon=8.079202)
+piste 8 [57]	intermediate|14|LatLon(lat=46.411586, lon=8.083118)
+piste 9 [57]	expert|7|LatLon(lat=46.410505, lon=8.077723)
+piste 10 [49]	easy|26|LatLon(lat=46.396962, lon=8.07904)
+piste 11 [75]	easy|11|LatLon(lat=46.415159, lon=8.100935)
+piste 12 [75]	easy|2|LatLon(lat=46.415623, lon=8.101169)
+piste 13 [90]	easy|18|LatLon(lat=46.413415, lon=8.090852)
+piste 14 [71]	easy|10|LatLon(lat=46.421865, lon=8.090983)
+piste 15 [75]	easy|23|LatLon(lat=46.421405, lon=8.098088)
+piste 16 [46]	easy|22|LatLon(lat=46.396989, lon=8.071393)
+piste 17 [58]	intermediate|13|LatLon(lat=46.408423, lon=8.079118)
+piste 18 [55]	intermediate|23|LatLon(lat=46.407665, lon=8.072206)
+piste 19 [51]	easy|12|LatLon(lat=46.393119, lon=8.069185)
+piste 20 [17]	intermediate|10|LatLon(lat=46.387608, lon=8.047946)
+piste 21 [7]	intermediate|27|LatLon(lat=46.382267, lon=8.027116)
+piste 22 []	intermediate|3|LatLon(lat=46.419441, lon=8.09891)
+piste 23 [59]	intermediate|32|LatLon(lat=46.408079, lon=8.087348)
+piste 24 [12]	easy|21|LatLon(lat=46.395839, lon=8.048274)
+piste 25 [74]	intermediate|8|LatLon(lat=46.416254, lon=8.101185)
+piste 26 [72, 71]	easy|20|LatLon(lat=46.418576, lon=8.089779)
+piste 27 [71b]	easy|29|LatLon(lat=46.408079, lon=8.087348)
+piste 28 [73]	intermediate|17|LatLon(lat=46.421983, lon=8.092023)
+piste 29 [72]	advanced|9|LatLon(lat=46.415892, lon=8.090769)
+piste 30 []	easy|7|LatLon(lat=46.41336, lon=8.100523)
+piste 31 [92]	easy|8|LatLon(lat=46.410799, lon=8.100857)
+piste 32 []	easy|4|LatLon(lat=46.418261, lon=8.101994)
+piste 33 [78]	intermediate|8|LatLon(lat=46.414664, lon=8.107902)
+piste 34 [14]	intermediate|37|LatLon(lat=46.384865, lon=8.038486)
+piste 35 [54]	intermediate|3|LatLon(lat=46.393196, lon=8.063109)
+piste 36 [11]	easy|16|LatLon(lat=46.390645, lon=8.038847)
+piste 37 [11]	easy|16|LatLon(lat=46.388407, lon=8.033764)
+piste 38 []	easy|12|LatLon(lat=46.381483, lon=8.03765)
+piste 39 [50]	easy|5|LatLon(lat=46.395197, lon=8.075867)
+base	[forest, rock, water, village, building] [river, stream, street, road, rail] 61
+area forest	321 19814
+area rock	111 10054
+area water	43 2708
+area village	67 3324
+area building	6402 58632
+line river	13 980
+line stream	210 3388
+line street	362 4638
+line road	334 4448
+line rail	73 620
+zones	Wildruhezone Lax:true:284,Wildruhezone Salzgäb:true:280,Wildruhezone Wissi Driesta:true:502,Wildruhezone Eggerhorn 1:false:848,Wildruhezone Bellwald West:false:566,Wildruhezone Bruchi:false:656,Wildruhezone Eggerhorn 2:false:498,Wildruhezone Hola:false:584,Naturschutzgebiet Aletsch:true:1854,Naturschutzgebiet Kalberweid:true:200,Naturschutzgebiet Salzgäb:true:380,Naturschutzgebiet Binnegga:true:456,Naturschutzgebiet Hochmoor Flesch:true:102,Naturschutzgebiet Mosshubu:true:290,Jagdbanngebiet Aletschwald:true:3080,Jagdbanngebiet Aletschwald:true:1078
+food 0 F:n4725996490	Schickeria|BA|38|Closed(opens=null)|Closed(opens=null)
+food 1 F:n7313088055	Scappatina|BA|34|Closed(opens=1260)|Closed(opens=null)
+food 2 F:w271283960	Q-Stall|BA|54|null|null
+food 3 F:n2986087859	Pizzeria PiccoBello|BA|63|null|null
+food 4 F:n8930045370	Panorama|BA|87|null|null
+food 5 F:w995543410	Restaurant Walliserstube|BA|103|Open(until=1335)|Open(until=1335)
+food 6 F:n7313088045	Alpina (Bettmeralp)|BA|53|null|null
+food 7 F:n2982922400	Icicle bar|BA|132|null|null
+food 8 F:n2986077011	Gletschertisch|BA|143|Open(until=690)|Open(until=1320)
+food 9 F:n5482805821	Castello|BA|42|Closed(opens=840)|Open(until=1440)
+food 10 F:w271445047	Albi's Mountain Rock Café|BA|86|Closed(opens=900)|Open(until=1500)
+food 11 F:w271283974	Haus Schönegg|BE|183|null|null
+food 12 F:n9344521444	Bergrestaurant Bettmerhorn|BH|53|null|null
+food 13 F:w38611084	Bättmer Hitta|BI|3|null|null
+food 14 F:w38784812	Restaurant Chüestall|BS|186|null|null
+food 15 F:n6255381412	Bettmertreff|BT|13|Open(until=1110)|Closed(opens=null)
+food 16 F:w271284076	Horli-Hitta|EH|87|null|null
+food 17 F:n6726347197	Alpenlodge Kühboden|FA|26|Open(until=1080)|Closed(opens=null)
+food 18 F:n6726347196	Alpina (Fiescheralp)|FA|53|Open(until=1320)|Open(until=1320)
+food 19 F:n6744637516	Eggishorn|FA|98|Open(until=1350)|Open(until=1350)
+food 20 F:n7132075146	Steffi's Kuhstall|FA|100|null|null
+food 21 F:w267040148	Bergfreund|FA|58|Open(until=1020)|Closed(opens=null)
+food 22 F:w267040170	Heidis Hütte|FA|353|null|null
+food 23 F:n4340453582	Imwinkelried|FI|496|null|null
+food 24 F:w265284984	des Alpes|FI|404|null|null
+food 25 F:n4972636622	Pizza du Glacier|FI|303|null|null
+food 26 F:w265284988	Walliser-Kanne|FI|360|null|null
+food 27 F:n904412939	Fiescherhof|FI|427|null|null
+food 28 F:n10679202422	Inch Club|FI|221|Closed(opens=1260)|Closed(opens=null)
+food 29 F:n4972623540	Talstation|FI|232|null|null
+food 30 F:w265219278	Happyland|FI|906|null|null
+food 31 F:w264156502	Bellevue|LA|380|null|null
+food 32 F:n9529918499	Buvette Moosfluh|MF|13|Open(until=975)|Closed(opens=null)
+food 33 F:n461654902	Buffet|RA|28|null|null
+food 34 F:n7098255731	Edelweiss|RA|39|Open(until=1350)|Open(until=1350)
+food 35 F:n6501208640	zRiederhoru|RA|57|null|null
+food 36 F:n9532346931	Bergdohle|RA|57|Open(until=1260)|Closed(opens=null)
+food 37 F:n3392988245	Silbersand|RA|65|null|null
+food 38 F:w272495996	Danys|RA|77|null|null
+food 39 F:n7059469325	Tea Room Zurschmitten Bäckerei|RA|93|Open(until=1110)|Closed(opens=null)
+food 40 F:n3391367833	Pizza Boccalino|RA|102|null|null
+food 41 F:n9534798904	Matterhorn|RA|112|Open(until=1350)|Open(until=1350)
+food 42 F:n4680234464	Viva|RA|86|Closed(opens=690)|Closed(opens=null)
+food 43 F:n14049650611	Golfhotel Riederhof|RA|183|null|null
+food 44 F:n9015570154	Tee-Salon|RF|169|Open(until=1050)|Closed(opens=null)
+food 45 F:n10683015755	Riederfurka|RF|0|null|null
+food 46 F:n10683015756	Riederfurka-Snack|RF|38|null|null
+locate RA 0.0 0.0	at RA 0
+locate RA 0.0012 0.0	at RA 133
+locate RA -0.002 0.0015	at RA 250
+locate RF 0.0 0.0	at RF 0
+locate RF 0.0012 0.0	at RF 133
+locate RF -0.002 0.0015	at RF 250
+locate HF 0.0 0.0	at HF 0
+locate HF 0.0012 0.0	at HF 133
+locate HF -0.002 0.0015	at HF 250
+locate MF 0.0 0.0	at MF 0
+locate MF 0.0012 0.0	at MF 133
+locate MF -0.002 0.0015	at MF 250
+locate BS 0.0 0.0	at BS 0
+locate BS 0.0012 0.0	at BS 71
+locate BS -0.002 0.0015	at ZB 180
+locate SO 0.0 0.0	at SO 0
+locate SO 0.0012 0.0	at SO 133
+locate SO -0.002 0.0015	at GG 174
+locate GG 0.0 0.0	at GG 0
+locate GG 0.0012 0.0	at SO 58
+locate GG -0.002 0.0015	at GG 250
+locate ZB 0.0 0.0	at ZB 0
+locate ZB 0.0012 0.0	at ZB 133
+locate ZB -0.002 0.0015	at GG 78
+locate BA 0.0 0.0	at BA 0
+locate BA 0.0012 0.0	at BA 15
+locate BA -0.002 0.0015	at BA 250
+locate BE 0.0 0.0	at BE 0
+locate BE 0.0012 0.0	at BE 133
+locate BE -0.002 0.0015	at BE 122
+locate AM 0.0 0.0	at AM 0
+locate AM 0.0012 0.0	at BA 133
+locate AM -0.002 0.0015	at AM 250
+locate AJ 0.0 0.0	at AJ 0
+locate AJ 0.0012 0.0	at AJ 133
+locate AJ -0.002 0.0015	at AJ 250
+locate BH 0.0 0.0	at BH 0
+locate BH 0.0012 0.0	at BH 133
+locate BH -0.002 0.0015	at HB 39
+locate HB 0.0 0.0	at HB 0
+locate HB 0.0012 0.0	at HB 133
+locate HB -0.002 0.0015	at HB 220
+locate BB 0.0 0.0	at BB 0
+locate BB 0.0012 0.0	piste 57 BH>BB 1 10
+locate BB -0.002 0.0015	at BB 108
+locate SB 0.0 0.0	at SB 0
+locate SB 0.0012 0.0	at SB 133
+locate SB -0.002 0.0015	at BI 147
+locate BI 0.0 0.0	at BI 0
+locate BI 0.0012 0.0	at BI 133
+locate BI -0.002 0.0015	at BI 250
+locate WB 0.0 0.0	at WB 0
+locate WB 0.0012 0.0	at WB 133
+locate WB -0.002 0.0015	at WB 250
+locate LU 0.0 0.0	at LU 0
+locate LU 0.0012 0.0	at LU 133
+locate LU -0.002 0.0015	piste 79 FA>LA 31 24
+locate LX 0.0 0.0	at LX 0
+locate LX 0.0012 0.0	at LX 113
+locate LX -0.002 0.0015	at LX 250
+locate LO 0.0 0.0	at LO 0
+locate LO 0.0012 0.0	at LO 133
+locate LO -0.002 0.0015	at LX 242
+locate FA 0.0 0.0	at FA 0
+locate FA 0.0012 0.0	at FA 87
+locate FA -0.002 0.0015	at FA 149
+locate EH 0.0 0.0	at EH 0
+locate EH 0.0012 0.0	at EH 133
+locate EH -0.002 0.0015	at EH 250
+locate FL 0.0 0.0	at FL 0
+locate FL 0.0012 0.0	at FL 133
+locate FL -0.002 0.0015	at FL 250
+locate TA 0.0 0.0	at TA 0
+locate TA 0.0012 0.0	at TA 133
+locate TA -0.002 0.0015	piste 86 TA>FA 5 16
+locate HM 0.0 0.0	at HM 0
+locate HM 0.0012 0.0	at HM 133
+locate HM -0.002 0.0015	at HM 250
+locate FI 0.0 0.0	at FI 0
+locate FI 0.0012 0.0	at FI 114
+locate FI -0.002 0.0015	at FI 250
+locate LA 0.0 0.0	at LA 0
+locate LA 0.0012 0.0	at LA 133
+locate LA -0.002 0.0015	at LA 154
+locate MO 0.0 0.0	at MO 0
+locate MO 0.0012 0.0	at MO 133
+locate MO -0.002 0.0015	at MO 170
+locate GR 0.0 0.0	at GR 0
+locate GR 0.0012 0.0	at GR 133
+locate GR -0.002 0.0015	at GR 250
+locate RM 0.0 0.0	at RM 0
+locate RM 0.0012 0.0	at RM 133
+locate RM -0.002 0.0015	at RM 250
+locate BT 0.0 0.0	at BT 0
+locate BT 0.0012 0.0	at BT 127
+locate BT -0.002 0.0015	at BT 243
+locate BD 0.0 0.0	at BD 0
+locate BD 0.0012 0.0	at BD 123
+locate BD -0.002 0.0015	at BD 250
+route BH>BA 540	552 BH>BA@540-552 warn=945:Lift M schliesst um 16:00
+route BH>BA 690	702 BH>BA@690-702 warn=945:Lift M schliesst um 16:00
+route BH>BA 930	942 BH>BA@930-942 warn=945:Lift M schliesst um 16:00
+route BH>RA 540	566 BH>BA@540-552 BA>BS@552-560 BS>RA@560-566 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30
+route BH>RA 690	716 BH>BA@690-702 BA>BS@702-710 BS>RA@710-716 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30
+route BH>RA 930	956 BH>BA@930-942 BA>BS@942-950 BS>RA@950-956 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30
+route BH>FA 540	605 BH>BA@540-552 BA>BT@560-567 BT>FI@579-595 FI>FA@595-605 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50,1280:Letzte Fahrt Lift R1 um 21:35
+route BH>FA 690	752 BH>BA@690-702 BA>BT@710-717 BT>FI@723-742 FI>FA@742-752 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50,1280:Letzte Fahrt Lift R1 um 21:35
+route BH>FA 930	992 BH>BA@930-942 BA>BT@950-957 BT>FI@963-982 FI>FA@982-992 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50,1280:Letzte Fahrt Lift R1 um 21:35
+route BH>MF 540	565 BH>BA@540-552 BA>BS@552-560 BS>MF@560-565 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30
+route BH>MF 690	715 BH>BA@690-702 BA>BS@702-710 BS>MF@710-715 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30
+route BH>MF 930	955 BH>BA@930-942 BA>BS@942-950 BS>MF@950-955 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30
+route BH>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route BH>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route BH>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route BH>MO 540	580 BH>BA@540-552 BA>BS@552-560 BS>RA@560-566 RA>RM@566-571 RM>MO@571-580 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route BH>MO 690	730 BH>BA@690-702 BA>BS@702-710 BS>RA@710-716 RA>RM@716-721 RM>MO@721-730 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route BH>MO 930	970 BH>BA@930-942 BA>BS@942-950 BS>RA@950-956 RA>RM@956-961 RM>MO@961-970 warn=945:Lift M schliesst um 16:00,975:Lift I1 schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route BH>FI 540	595 BH>BA@540-552 BA>BT@560-567 BT>FI@579-595 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>FI 690	742 BH>BA@690-702 BA>BT@710-717 BT>FI@723-742 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>FI 930	982 BH>BA@930-942 BA>BT@950-957 BT>FI@963-982 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>BT 540	567 BH>BA@540-552 BA>BT@560-567 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>BT 690	717 BH>BA@690-702 BA>BT@710-717 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>BT 930	957 BH>BA@930-942 BA>BT@950-957 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>LA 540	590 BH>BA@540-552 BA>BT@560-567 BT>LA@579-590 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>LA 690	737 BH>BA@690-702 BA>BT@710-717 BT>LA@723-737 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BH>LA 930	977 BH>BA@930-942 BA>BT@950-957 BT>LA@963-977 warn=945:Lift M schliesst um 16:00,1295:Letzte Fahrt Lift H3 um 21:50
+route BA>BH 540	552 BA>BH@540-552 warn=945:Lift M schliesst um 16:00
+route BA>BH 690	702 BA>BH@690-702 warn=945:Lift M schliesst um 16:00
+route BA>BH 930	942 BA>BH@930-942 warn=945:Lift M schliesst um 16:00
+route BA>RA 540	554 BA>BS@540-548 BS>RA@548-554 warn=975:Lift I1 schliesst um 16:30
+route BA>RA 690	704 BA>BS@690-698 BS>RA@698-704 warn=975:Lift I1 schliesst um 16:30
+route BA>RA 930	944 BA>BS@930-938 BS>RA@938-944 warn=975:Lift I1 schliesst um 16:30
+route BA>FA 540	595 BA>SB@540-548 SB>BI@548-551 BI>FA@551-595 warn=975:Lift N schliesst um 16:30
+route BA>FA 690	745 BA>SB@690-698 SB>BI@698-701 BI>FA@701-745 warn=975:Lift N schliesst um 16:30
+route BA>FA 930	985 BA>SB@930-938 SB>BI@938-941 BI>FA@941-985 warn=975:Lift N schliesst um 16:30
+route BA>MF 540	553 BA>BS@540-548 BS>MF@548-553 warn=975:Lift I1 schliesst um 16:30
+route BA>MF 690	703 BA>BS@690-698 BS>MF@698-703 warn=975:Lift I1 schliesst um 16:30
+route BA>MF 930	943 BA>BS@930-938 BS>MF@938-943 warn=975:Lift I1 schliesst um 16:30
+route BA>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route BA>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route BA>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route BA>MO 540	568 BA>BS@540-548 BS>RA@548-554 RA>RM@554-559 RM>MO@559-568 warn=975:Lift I1 schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route BA>MO 690	718 BA>BS@690-698 BS>RA@698-704 RA>RM@704-709 RM>MO@709-718 warn=975:Lift I1 schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route BA>MO 930	958 BA>BS@930-938 BS>RA@938-944 RA>RM@944-949 RM>MO@949-958 warn=975:Lift I1 schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route BA>FI 540	595 BA>BT@560-567 BT>FI@579-595 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>FI 690	742 BA>BT@710-717 BT>FI@723-742 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>FI 930	982 BA>BT@950-957 BT>FI@963-982 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>BT 540	567 BA>BT@560-567 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>BT 690	717 BA>BT@710-717 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>BT 930	957 BA>BT@950-957 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>LA 540	590 BA>BT@560-567 BT>LA@579-590 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>LA 690	737 BA>BT@710-717 BT>LA@723-737 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BA>LA 930	977 BA>BT@950-957 BT>LA@963-977 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route RA>BH 540	609 RA>MO@543-555 MO>BT@573-578 BT>BA@590-597 BA>BH@597-609 warn=1370:Letzte Fahrt Lift A3 um 23:05,1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route RA>BH 690	759 RA>RM@690-695 RM>MO@695-704 MO>BT@717-723 BT>BA@740-747 BA>BH@747-759 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route RA>BH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route RA>BA 540	597 RA>MO@543-555 MO>BT@573-578 BT>BA@590-597 warn=1370:Letzte Fahrt Lift A3 um 23:05,1295:Letzte Fahrt Lift H3 um 21:50
+route RA>BA 690	747 RA>RM@690-695 RM>MO@695-704 MO>BT@717-723 BT>BA@740-747 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50
+route RA>BA 930	987 RA>RM@930-935 RM>MO@935-944 MO>BT@957-963 BT>BA@980-987 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50
+route RA>FA 540	605 RA>MO@543-555 MO>FI@573-595 FI>FA@595-605 warn=1370:Letzte Fahrt Lift A3 um 23:05,1280:Letzte Fahrt Lift R1 um 21:35
+route RA>FA 690	752 RA>RM@690-695 RM>MO@695-704 MO>FI@717-742 FI>FA@742-752 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1280:Letzte Fahrt Lift R1 um 21:35
+route RA>FA 930	992 RA>RM@930-935 RM>MO@935-944 MO>FI@957-982 FI>FA@982-992 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1280:Letzte Fahrt Lift R1 um 21:35
+route RA>MF 540	550 RA>MF@540-550 warn=975:Lift E schliesst um 16:30
+route RA>MF 690	700 RA>MF@690-700 warn=975:Lift E schliesst um 16:30
+route RA>MF 930	940 RA>MF@930-940 warn=975:Lift E schliesst um 16:30
+route RA>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route RA>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route RA>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route RA>MO 540	555 RA>MO@543-555 warn=1370:Letzte Fahrt Lift A3 um 23:05
+route RA>MO 690	704 RA>RM@690-695 RM>MO@695-704 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>MO 930	944 RA>RM@930-935 RM>MO@935-944 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>FI 540	595 RA>MO@543-555 MO>FI@573-595 warn=1370:Letzte Fahrt Lift A3 um 23:05
+route RA>FI 690	742 RA>RM@690-695 RM>MO@695-704 MO>FI@717-742 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>FI 930	982 RA>RM@930-935 RM>MO@935-944 MO>FI@957-982 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>BT 540	578 RA>MO@543-555 MO>BT@573-578 warn=1370:Letzte Fahrt Lift A3 um 23:05
+route RA>BT 690	723 RA>RM@690-695 RM>MO@695-704 MO>BT@717-723 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>BT 930	963 RA>RM@930-935 RM>MO@935-944 MO>BT@957-963 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>LA 540	590 RA>MO@543-555 MO>LA@573-590 warn=1370:Letzte Fahrt Lift A3 um 23:05
+route RA>LA 690	737 RA>RM@690-695 RM>MO@695-704 MO>LA@717-737 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route RA>LA 930	977 RA>RM@930-935 RM>MO@935-944 MO>LA@957-977 warn=1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route FA>BH 540	602 FA>BI@540-583 BI>BA@583-590 BA>BH@590-602 warn=945:Lift M schliesst um 16:00
+route FA>BH 690	752 FA>BI@690-733 BI>BA@733-740 BA>BH@740-752 warn=945:Lift M schliesst um 16:00
+route FA>BH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route FA>BA 540	590 FA>BI@540-583 BI>BA@583-590 warn=
+route FA>BA 690	740 FA>BI@690-733 BI>BA@733-740 warn=
+route FA>BA 930	980 FA>BI@930-973 BI>BA@973-980 warn=
+route FA>RA 540	604 FA>BI@540-583 BI>BA@583-590 BA>BS@590-598 BS>RA@598-604 warn=975:Lift I1 schliesst um 16:30
+route FA>RA 690	754 FA>BI@690-733 BI>BA@733-740 BA>BS@740-748 BS>RA@748-754 warn=975:Lift I1 schliesst um 16:30
+route FA>RA 930	994 FA>BI@930-973 BI>BA@973-980 BA>BS@980-988 BS>RA@988-994 warn=975:Lift I1 schliesst um 16:30
+route FA>MF 540	603 FA>BI@540-583 BI>BA@583-590 BA>BS@590-598 BS>MF@598-603 warn=975:Lift I1 schliesst um 16:30
+route FA>MF 690	753 FA>BI@690-733 BI>BA@733-740 BA>BS@740-748 BS>MF@748-753 warn=975:Lift I1 schliesst um 16:30
+route FA>MF 930	993 FA>BI@930-973 BI>BA@973-980 BA>BS@980-988 BS>MF@988-993 warn=975:Lift I1 schliesst um 16:30
+route FA>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route FA>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route FA>EH 930	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route FA>MO 540	593 FA>FI@540-550 FI>MO@569-593 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>MO 690	741 FA>FI@690-700 FI>MO@715-741 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>MO 930	981 FA>FI@930-940 FI>MO@955-981 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>FI 540	550 FA>FI@540-550 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>FI 690	700 FA>FI@690-700 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>FI 930	940 FA>FI@930-940 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>BT 540	587 FA>FI@540-550 FI>BT@569-587 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>BT 690	734 FA>FI@690-700 FI>BT@715-734 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>BT 930	974 FA>FI@930-940 FI>BT@955-974 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>LA 540	574 FA>FI@540-550 FI>LA@569-574 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>LA 690	721 FA>FI@690-700 FI>LA@715-721 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FA>LA 930	961 FA>FI@930-940 FI>LA@955-961 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route MF>BH 540	609 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 MO>BT@573-578 BT>BA@590-597 BA>BH@597-609 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route MF>BH 690	759 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 MO>BT@717-723 BT>BA@740-747 BA>BH@747-759 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route MF>BH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route MF>BA 540	597 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 MO>BT@573-578 BT>BA@590-597 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50
+route MF>BA 690	747 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 MO>BT@717-723 BT>BA@740-747 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50
+route MF>BA 930	987 MF>RA@930-940 RA>RM@940-945 RM>MO@945-954 MO>BT@957-963 BT>BA@980-987 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1295:Letzte Fahrt Lift H3 um 21:50
+route MF>RA 540	550 MF>RA@540-550 warn=975:Lift E schliesst um 16:30
+route MF>RA 690	700 MF>RA@690-700 warn=975:Lift E schliesst um 16:30
+route MF>RA 930	940 MF>RA@930-940 warn=975:Lift E schliesst um 16:30
+route MF>FA 540	605 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 MO>FI@573-595 FI>FA@595-605 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1280:Letzte Fahrt Lift R1 um 21:35
+route MF>FA 690	752 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 MO>FI@717-742 FI>FA@742-752 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1280:Letzte Fahrt Lift R1 um 21:35
+route MF>FA 930	992 MF>RA@930-940 RA>RM@940-945 RM>MO@945-954 MO>FI@957-982 FI>FA@982-992 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44,1280:Letzte Fahrt Lift R1 um 21:35
+route MF>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route MF>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route MF>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route MF>MO 540	564 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>MO 690	714 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>MO 930	954 MF>RA@930-940 RA>RM@940-945 RM>MO@945-954 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>FI 540	595 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 MO>FI@573-595 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>FI 690	742 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 MO>FI@717-742 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>FI 930	982 MF>RA@930-940 RA>RM@940-945 RM>MO@945-954 MO>FI@957-982 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>BT 540	578 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 MO>BT@573-578 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>BT 690	723 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 MO>BT@717-723 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>BT 930	963 MF>RA@930-940 RA>RM@940-945 RM>MO@945-954 MO>BT@957-963 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>LA 540	590 MF>RA@540-550 RA>RM@550-555 RM>MO@555-564 MO>LA@573-590 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>LA 690	737 MF>RA@690-700 RA>RM@700-705 RM>MO@705-714 MO>LA@717-737 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route MF>LA 930	977 MF>RA@930-940 RA>RM@940-945 RM>MO@945-954 MO>LA@957-977 warn=975:Lift E schliesst um 16:30,1284:Letzte Fahrt Lift A2 um 21:39,1289:Letzte Fahrt Lift A1 um 21:44
+route EH>BH 540	shut Zu: Piste 83
+route EH>BH 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>BH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route EH>BA 540	shut Zu: Piste 83
+route EH>BA 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>BA 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>RA 540	shut Zu: Piste 83
+route EH>RA 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>RA 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>FA 540	shut Zu: Piste 83
+route EH>FA 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>FA 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>MF 540	shut Zu: Piste 83
+route EH>MF 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>MF 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route EH>MO 540	shut Zu: Piste 83
+route EH>MO 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>MO 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>FI 540	shut Zu: Piste 83
+route EH>FI 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>FI 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>BT 540	shut Zu: Piste 83
+route EH>BT 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>BT 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>LA 540	shut Zu: Piste 83
+route EH>LA 690	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route EH>LA 930	shut Zu: Lift X (Eggishorn → Fiescheralp)
+route MO>BH 540	609 MO>BT@573-578 BT>BA@590-597 BA>BH@597-609 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route MO>BH 690	729 MO>BT@693-698 BT>BA@710-717 BA>BH@717-729 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route MO>BH 930	969 MO>BT@933-938 BT>BA@950-957 BA>BH@957-969 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route MO>BA 540	597 MO>BT@573-578 BT>BA@590-597 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route MO>BA 690	717 MO>BT@693-698 BT>BA@710-717 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route MO>BA 930	957 MO>BT@933-938 BT>BA@950-957 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route MO>RA 540	555 MO>RA@543-555 warn=1370:Letzte Fahrt Lift A3 um 23:05
+route MO>RA 690	704 MO>RM@690-695 RM>RA@695-704 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route MO>RA 930	944 MO>RM@930-935 RM>RA@935-944 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route MO>FA 540	605 MO>FI@573-595 FI>FA@595-605 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route MO>FA 690	725 MO>FI@693-715 FI>FA@715-725 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route MO>FA 930	965 MO>FI@933-955 FI>FA@955-965 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route MO>MF 540	565 MO>RA@543-555 RA>MF@555-565 warn=1370:Letzte Fahrt Lift A3 um 23:05,975:Lift E schliesst um 16:30
+route MO>MF 690	714 MO>RM@690-695 RM>RA@695-704 RA>MF@704-714 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44,975:Lift E schliesst um 16:30
+route MO>MF 930	954 MO>RM@930-935 RM>RA@935-944 RA>MF@944-954 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44,975:Lift E schliesst um 16:30
+route MO>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route MO>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route MO>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route MO>FI 540	595 MO>FI@573-595 warn=
+route MO>FI 690	715 MO>FI@693-715 warn=
+route MO>FI 930	955 MO>FI@933-955 warn=
+route MO>BT 540	578 MO>BT@573-578 warn=
+route MO>BT 690	698 MO>BT@693-698 warn=
+route MO>BT 930	938 MO>BT@933-938 warn=
+route MO>LA 540	590 MO>LA@573-590 warn=
+route MO>LA 690	710 MO>LA@693-710 warn=
+route MO>LA 930	950 MO>LA@933-950 warn=
+route FI>BH 540	609 FI>BT@569-587 BT>BA@590-597 BA>BH@597-609 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route FI>BH 690	759 FI>BT@715-734 BT>BA@740-747 BA>BH@747-759 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route FI>BH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route FI>BA 540	597 FI>BT@569-587 BT>BA@590-597 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route FI>BA 690	747 FI>BT@715-734 BT>BA@740-747 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route FI>BA 930	987 FI>BT@955-974 BT>BA@980-987 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route FI>RA 540	607 FI>MO@569-593 MO>RM@593-598 RM>RA@598-607 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route FI>RA 690	755 FI>MO@715-741 MO>RM@741-746 RM>RA@746-755 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route FI>RA 930	995 FI>MO@955-981 MO>RM@981-986 RM>RA@986-995 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route FI>FA 540	550 FI>FA@540-550 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FI>FA 690	700 FI>FA@690-700 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FI>FA 930	940 FI>FA@930-940 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route FI>MF 540	610 FI>BT@569-587 BT>BA@590-597 BA>BS@597-605 BS>MF@605-610 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route FI>MF 690	760 FI>BT@715-734 BT>BA@740-747 BA>BS@747-755 BS>MF@755-760 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route FI>MF 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route FI>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route FI>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route FI>EH 930	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route FI>MO 540	593 FI>MO@569-593 warn=
+route FI>MO 690	741 FI>MO@715-741 warn=
+route FI>MO 930	981 FI>MO@955-981 warn=
+route FI>BT 540	587 FI>BT@569-587 warn=
+route FI>BT 690	734 FI>BT@715-734 warn=
+route FI>BT 930	974 FI>BT@955-974 warn=
+route FI>LA 540	574 FI>LA@569-574 warn=
+route FI>LA 690	721 FI>LA@715-721 warn=
+route FI>LA 930	961 FI>LA@955-961 warn=
+route BT>BH 540	579 BT>BA@560-567 BA>BH@567-579 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route BT>BH 690	729 BT>BA@710-717 BA>BH@717-729 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route BT>BH 930	969 BT>BA@950-957 BA>BH@957-969 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route BT>BA 540	567 BT>BA@560-567 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BT>BA 690	717 BT>BA@710-717 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BT>BA 930	957 BT>BA@950-957 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route BT>RA 540	575 BT>MO@555-561 MO>RM@561-566 RM>RA@566-575 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route BT>RA 690	727 BT>MO@707-713 MO>RM@713-718 RM>RA@718-727 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route BT>RA 930	967 BT>MO@947-953 MO>RM@953-958 RM>RA@958-967 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route BT>FA 540	572 BT>FI@543-562 FI>FA@562-572 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route BT>FA 690	725 BT>FI@699-715 FI>FA@715-725 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route BT>FA 930	965 BT>FI@939-955 FI>FA@955-965 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route BT>MF 540	580 BT>BA@560-567 BA>BS@567-575 BS>MF@575-580 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route BT>MF 690	730 BT>BA@710-717 BA>BS@717-725 BS>MF@725-730 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route BT>MF 930	970 BT>BA@950-957 BA>BS@957-965 BS>MF@965-970 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route BT>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route BT>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route BT>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route BT>MO 540	561 BT>MO@555-561 warn=
+route BT>MO 690	713 BT>MO@707-713 warn=
+route BT>MO 930	953 BT>MO@947-953 warn=
+route BT>FI 540	562 BT>FI@543-562 warn=
+route BT>FI 690	715 BT>FI@699-715 warn=
+route BT>FI 930	955 BT>FI@939-955 warn=
+route BT>LA 540	557 BT>LA@543-557 warn=
+route BT>LA 690	710 BT>LA@699-710 warn=
+route BT>LA 930	950 BT>LA@939-950 warn=
+route LA>BH 540	579 LA>BT@541-554 BT>BA@560-567 BA>BH@567-579 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route LA>BH 690	729 LA>BT@694-707 BT>BA@710-717 BA>BH@717-729 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route LA>BH 930	969 LA>BT@934-947 BT>BA@950-957 BA>BH@957-969 warn=1295:Letzte Fahrt Lift H3 um 21:50,945:Lift M schliesst um 16:00
+route LA>BA 540	567 LA>BT@541-554 BT>BA@560-567 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route LA>BA 690	717 LA>BT@694-707 BT>BA@710-717 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route LA>BA 930	957 LA>BT@934-947 BT>BA@950-957 warn=1295:Letzte Fahrt Lift H3 um 21:50
+route LA>RA 540	575 LA>MO@541-561 MO>RM@561-566 RM>RA@566-575 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route LA>RA 690	727 LA>MO@694-713 MO>RM@713-718 RM>RA@718-727 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route LA>RA 930	967 LA>MO@934-953 MO>RM@953-958 RM>RA@958-967 warn=1385:Letzte Fahrt Lift A1 um 23:20,1289:Letzte Fahrt Lift A2 um 21:44
+route LA>FA 540	572 LA>FI@557-562 FI>FA@562-572 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route LA>FA 690	725 LA>FI@710-715 FI>FA@715-725 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route LA>FA 930	965 LA>FI@950-955 FI>FA@955-965 warn=1280:Letzte Fahrt Lift R1 um 21:35
+route LA>MF 540	580 LA>BT@541-554 BT>BA@560-567 BA>BS@567-575 BS>MF@575-580 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route LA>MF 690	730 LA>BT@694-707 BT>BA@710-717 BA>BS@717-725 BS>MF@725-730 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route LA>MF 930	970 LA>BT@934-947 BT>BA@950-957 BA>BS@957-965 BS>MF@965-970 warn=1295:Letzte Fahrt Lift H3 um 21:50,975:Lift I1 schliesst um 16:30
+route LA>EH 540	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route LA>EH 690	shut Zu: Lift X (Fiescheralp → Eggishorn)
+route LA>EH 930	shut Heute keine Verbindung mehr · morgen früh neu prüfen
+route LA>MO 540	561 LA>MO@541-561 warn=
+route LA>MO 690	713 LA>MO@694-713 warn=
+route LA>MO 930	953 LA>MO@934-953 warn=
+route LA>FI 540	562 LA>FI@557-562 warn=
+route LA>FI 690	715 LA>FI@710-715 warn=
+route LA>FI 930	955 LA>FI@950-955 warn=
+route LA>BT 540	554 LA>BT@541-554 warn=
+route LA>BT 690	707 LA>BT@694-707 warn=
+route LA>BT 930	947 LA>BT@934-947 warn=
+terrain	1308x1112 10.0 -5768.0 -5003.0
+~terrain slope	43527881
+~terrain near	54908188
+~terrain light	7907884
+~height BH	2647
+~height BA	1916
+~height FA	2206
+~height EH	2867
+freeride BH>BA MODERATE	3 null
+freeride BH>BA MODERATE 0	Ausgewogen|32|[55, 52, 45, 59]|[60]
+~freeride BH>BA MODERATE 0 length	3163
+~freeride BH>BA MODERATE 0 drop	682
+~freeride BH>BA MODERATE 0 minutes	16
+freeride BH>BA MODERATE 1	Westlicher|33|[55, 52, 46]|[56, 60]
+~freeride BH>BA MODERATE 1 length	3286
+~freeride BH>BA MODERATE 1 drop	664
+~freeride BH>BA MODERATE 1 minutes	16
+freeride BH>BA MODERATE 2	Östlicher|34|[55, 47, 52, 59, 47a]|[60, 49, 48]
+~freeride BH>BA MODERATE 2 length	3427
+~freeride BH>BA MODERATE 2 drop	684
+~freeride BH>BA MODERATE 2 minutes	17
+freeride MF>RA LOW	2 null
+freeride MF>RA LOW 0	Ausgewogen|36|[41]|[12, 22, 18, 41c]
+~freeride MF>RA LOW 0 length	2322
+~freeride MF>RA LOW 0 drop	410
+~freeride MF>RA LOW 0 minutes	13
+freeride MF>RA LOW 1	Kürzeste|38|[]|[11, 14, 9, 12]
+~freeride MF>RA LOW 1 length	2164
+~freeride MF>RA LOW 1 drop	431
+~freeride MF>RA LOW 1 minutes	11
+freeride EH>FA MODERATE	none Zu steil: Bis zum Ziel geht es nur über Hänge bis 45° (rot markiert). Das ist bei jeder Lawinenstufe zu steil. 45
+freeride BH>BA HIGH	none Bei Lawinengefahr 4 und 5 plant die App keine Linien abseits der Pisten. 0

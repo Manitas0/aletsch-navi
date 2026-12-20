@@ -1,6 +1,7 @@
 package de.aletschnavi.app.nav
 
 import de.aletschnavi.app.data.SkiData
+import de.aletschnavi.app.platform.decimal
 import kotlin.math.abs
 import kotlin.math.asin
 import kotlin.math.atan2
@@ -8,6 +9,12 @@ import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
+
+/** Degrees to radians, as Java's Math.toRadians: the same on every phone. */
+fun radians(deg: Double): Double = deg * 0.017453292519943295
+
+/** Radians to degrees, as Java's Math.toDegrees. */
+fun degrees(rad: Double): Double = rad * 57.29577951308232
 
 /** A piste of OpenStreetMap: its numbers on the piste map (none on a link between pistes), its [difficulty] there, its line drawn downhill. */
 data class PisteLine(val refs: List<String>, val points: List<LatLon>, val difficulty: String = "")
@@ -59,36 +66,36 @@ object Geo {
     private const val R = 6_371_000.0
 
     fun distance(a: LatLon, b: LatLon): Double {
-        val p1 = Math.toRadians(a.lat)
-        val p2 = Math.toRadians(b.lat)
+        val p1 = radians(a.lat)
+        val p2 = radians(b.lat)
         val dp = p2 - p1
-        val dl = Math.toRadians(b.lon - a.lon)
+        val dl = radians(b.lon - a.lon)
         val h = sin(dp / 2) * sin(dp / 2) + cos(p1) * cos(p2) * sin(dl / 2) * sin(dl / 2)
         return 2 * R * asin(sqrt(h.coerceIn(0.0, 1.0)))
     }
 
     /** Direction from [a] to [b] in degrees, 0 = north, 90 = east. */
     fun bearing(a: LatLon, b: LatLon): Double {
-        val p1 = Math.toRadians(a.lat)
-        val p2 = Math.toRadians(b.lat)
-        val dl = Math.toRadians(b.lon - a.lon)
+        val p1 = radians(a.lat)
+        val p2 = radians(b.lat)
+        val dl = radians(b.lon - a.lon)
         val y = sin(dl) * cos(p2)
         val x = cos(p1) * sin(p2) - sin(p1) * cos(p2) * cos(dl)
-        return (Math.toDegrees(atan2(y, x)) + 360) % 360
+        return (degrees(atan2(y, x)) + 360) % 360
     }
 
     private val WORDS = listOf("Norden", "Nordosten", "Osten", "Südosten", "Süden", "Südwesten", "Westen", "Nordwesten")
     fun compass(deg: Double): String = WORDS[((deg + 22.5) / 45).toInt() % 8]
 
     /** "350 m" or "1,2 km". */
-    fun meters(m: Double): String = if (m < 950) "${(m / 10).roundToInt() * 10} m" else String.format(java.util.Locale.GERMANY, "%.1f km", m / 1000)
+    fun meters(m: Double): String = if (m < 950) "${(m / 10).roundToInt() * 10} m" else decimal(m / 1000, 1) + " km"
 
     fun nearestPlace(p: LatLon): Pair<Place, Double> =
         Network.PLACES.map { pl -> pl to pl.points.minOf { distance(p, it) } }.minBy { it.second }
 
     /** Distance from [p] to the segment a–b in meters, and how far along it the nearest point lies (0..1). Flat earth around [p]. */
     fun toSegment(p: LatLon, a: LatLon, b: LatLon): Pair<Double, Double> {
-        val phi = Math.toRadians(p.lat)
+        val phi = radians(p.lat)
         val kx = 111_412.84 * cos(phi) - 93.5 * cos(3 * phi)
         val ky = 111_132.954 - 559.822 * cos(2 * phi)
         val ax = (a.lon - p.lon) * kx; val ay = (a.lat - p.lat) * ky

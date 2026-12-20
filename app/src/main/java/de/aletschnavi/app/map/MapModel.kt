@@ -34,7 +34,7 @@ class MapLift(val code: String, val name: String, val xy: FloatArray, val lift: 
 
     /** The longest stretch between two stations, where its code goes: on the line, not on a middle station. */
     fun longestSection(): FloatArray = stations.toList().zipWithNext().map { (i, j) -> xy.copyOfRange(2 * i, 2 * j + 2) }
-        .maxByOrNull { sec -> (0 until sec.size / 2 - 1).sumOf { k -> Math.hypot((sec[2 * k + 2] - sec[2 * k]).toDouble(), (sec[2 * k + 3] - sec[2 * k + 1]).toDouble()) } }
+        .maxByOrNull { sec -> (0 until sec.size / 2 - 1).sumOf { k -> hypot((sec[2 * k + 2] - sec[2 * k]).toDouble(), (sec[2 * k + 3] - sec[2 * k + 1]).toDouble()) } }
         ?: xy
 }
 

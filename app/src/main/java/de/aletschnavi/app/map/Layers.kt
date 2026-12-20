@@ -1,8 +1,7 @@
 package de.aletschnavi.app.map
 
-import android.graphics.Bitmap
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
+import de.aletschnavi.app.platform.imageOf
 import kotlin.math.roundToInt
 
 /** The pictures drawn from the terrain, one pixel a cell: the relief, and the slopes over 30°. */
@@ -24,7 +23,7 @@ object Layers {
                 ((a * 255).roundToInt() shl 24) or 0xFFFFFF
             }
         }
-        return Bitmap.createBitmap(px, t.w, t.h, Bitmap.Config.ARGB_8888).asImageBitmap()
+        return imageOf(px, t.w, t.h)
     }
 
     /** The blue-grey of the shadows. */
@@ -40,6 +39,6 @@ object Layers {
             val c = CLASSES.lastOrNull { s >= it.first }?.second ?: continue
             px[i] = (0x78 shl 24) or c
         }
-        return Bitmap.createBitmap(px, t.w, t.h, Bitmap.Config.ARGB_8888).asImageBitmap()
+        return imageOf(px, t.w, t.h)
     }
 }

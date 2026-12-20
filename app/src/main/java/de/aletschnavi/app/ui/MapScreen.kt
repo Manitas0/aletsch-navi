@@ -15,15 +15,14 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
-import androidx.activity.compose.BackHandler
-import android.content.Context
-import androidx.core.content.edit
 import androidx.compose.foundation.border
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
+import de.aletschnavi.app.platform.BackHandlerCompat
+import de.aletschnavi.app.platform.decimal
+import de.aletschnavi.app.platform.rememberSavedFlag
 import androidx.compose.ui.unit.IntOffset
 import de.aletschnavi.app.map.Danger
 import de.aletschnavi.app.map.Freeride
@@ -284,7 +283,7 @@ fun whereText(ui: Ui): String = when (val w = ui.where) {
     is Where.AtPlace -> if (w.meters <= 150) "Bei ${w.place.name}" else "${Geo.meters(w.meters.toDouble())} von ${w.place.name}"
     is Where.OnPiste -> "Auf Piste ${w.ref} Richtung ${Network.name(w.edge.b)}"
     is Where.OnLift -> "Im Lift ${w.code} Richtung ${Network.name(w.edge.b)}"
-    is Where.Far -> "${String.format(java.util.Locale.GERMANY, "%.0f", w.km)} km vom Skigebiet entfernt"
+    is Where.Far -> "${decimal(w.km, 0)} km vom Skigebiet entfernt"
     null -> when {
         !ui.locationOn -> "Standort ist am Handy ausgeschaltet"
         ui.location != null && ui.accuracy != null -> "Standort nur ungefähr (± ${Geo.meters(ui.accuracy.toDouble())})"
@@ -313,7 +312,7 @@ fun MapScreen(
     val zonePath = remember(map.zones) { Path().apply { map.zones.forEach { z -> z.rings.forEach { r -> addLine(r); close() } } } }
     val status = ui.snapshot?.status
     val pistes = remember(map.ski, status) { Live.pistes(map.ski, status) }
-    val lifts = remember(map.ski, status, ui.now, ui.day) { Live.lifts(map.ski, status, ui.now, ui.day.dayOfWeek.value) }
+    val lifts = remember(map.ski, status, ui.now, ui.day) { Live.lifts(map.ski, status, ui.now, ui.day.dow) }
     // The official winter walks and the lifts of the ski areas around, thin under all.
     val walks = remember(map.ski) { Path().apply { map.ski.walks.forEach { addLine(xyOf(it.points)) } } }
     val otherLifts = remember(map.ski) { Path().apply { map.ski.others.forEach { addLine(xyOf(it.points)) } } }
@@ -380,12 +379,10 @@ fun MapScreen(
     LaunchedEffect(follow, here) {
         if (follow && me != null && !cx.isNaN()) glide(me.first, me.second, max(scale, 0.5f * density))
     }
-    BackHandler(enabled = picked != null) { picked = null }
+    BackHandlerCompat(enabled = picked != null) { picked = null }
 
     // Freeride: accepted once, then a line from the start to the goal for the danger of the day.
-    val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("freeride", Context.MODE_PRIVATE) }
-    var accepted by remember { mutableStateOf(prefs.getBoolean("accepted", false)) }
+    var accepted by rememberSavedFlag("freeride", "accepted")
     var asking by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<FreerideResult?>(null) }
     /** Which of the lines found is shown first and described in the panel. */
@@ -448,7 +445,7 @@ fun MapScreen(
         val my = (top + above) / 2f
         glide((xs.min() + xs.max()) / 2 + (area.width / 2f - mx) / s, (ys.min() + ys.max()) / 2 + (area.height / 2f - my) / s, s)
     }
-    BackHandler(enabled = picked == null && state.freeride) { state.freeride = false }
+    BackHandlerCompat(enabled = picked == null && state.freeride) { state.freeride = false }
 
     val foodsNow by rememberUpdatedState(ui.foods)
     val pickLifts by rememberUpdatedState(lifts)
@@ -798,7 +795,7 @@ fun MapScreen(
         }
     }
     if (asking) FreerideNotice(
-        onAccept = { prefs.edit { putBoolean("accepted", true) }; accepted = true; asking = false; picked = null; panelOpen = false; state.editGoal = !state.startX.isNaN(); state.freeride = true },
+        onAccept = { accepted = true; asking = false; picked = null; panelOpen = false; state.editGoal = !state.startX.isNaN(); state.freeride = true },
         onDismiss = { asking = false },
     )
 }
@@ -1018,9 +1015,9 @@ private fun PickCard(p: Pick, ui: Ui, act: UiActions, onClose: () -> Unit) {
                         val (text, on) = when {
                             l == null -> "Nicht im Bericht" to false
                             !l.open -> "Heute zu" to false
-                            l.timetable -> valleyState(l.id, ui.now, ui.day.dayOfWeek.value)?.let { (s, on) -> s.replaceFirstChar { it.uppercase() } to on }
+                            l.timetable -> valleyState(l.id, ui.now, ui.day.dow)?.let { (s, on) -> s.replaceFirstChar { it.uppercase() } to on }
                                 ?: ("Offen, Fahrplan prüfen" to true)
-                            l.openAt(ui.now, ui.day.dayOfWeek.value) -> "Offen bis ${hhmm(l.span!!.last)}" to true
+                            l.openAt(ui.now, ui.day.dow) -> "Offen bis ${hhmm(l.span!!.last)}" to true
                             ui.now < l.span!!.first -> "Öffnet ${hhmm(l.span!!.first)}" to false
                             else -> "Für heute zu" to false
                         }

@@ -1,30 +1,136 @@
+# The iOS app, built on GitHub's Macs: tests on the simulator, pictures of the screens, and with "[ios-release]" in the
+# commit message an unsigned .ipa as a GitHub release (to install with AltStore or Sideloadly). The results go to the
+# branch ios-ci. No keys or secrets: nothing is signed here.
 name: iOS
+
 on:
   push:
-    branches: [ios]
+    branches: [ios, main]
+    paths:
+      - "ios/**"
+      - "app/src/main/**"
+      - "app/src/test/**"
+      - ".github/workflows/ios.yml"
   workflow_dispatch:
+
 permissions:
   contents: write
+
 concurrency:
   group: ios-${{ github.ref }}
   cancel-in-progress: true
+
 jobs:
-  probe:
+  build:
     runs-on: macos-15
-    timeout-minutes: 20
+    timeout-minutes: 100
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+      RELEASE: ${{ contains(github.event.head_commit.message, '[ios-release]') }}
     steps:
       - uses: actions/checkout@v4
-      - name: Probe
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+            ~/.konan
+          key: ios-${{ hashFiles('ios/*.gradle.kts', 'ios/gradle.properties', 'gradle/wrapper/gradle-wrapper.properties') }}
+          restore-keys: ios-
+
+      - name: Prepare
         run: |
-          mkdir -p out
-          { sw_vers; echo; xcodebuild -version; echo; ls /Applications | grep -i xcode; echo; xcrun simctl list runtimes; echo; xcrun simctl list devices available | head -80; echo; java -version 2>&1; echo "JAVA_HOME_17=$JAVA_HOME_17_arm64 JAVA_HOME_21=$JAVA_HOME_21_arm64"; ls /Users/runner/hostedtoolcache/Java_* 2>/dev/null; echo; which xcodegen || echo "no xcodegen"; brew --version | head -1; sysctl -n hw.ncpu; sysctl -n hw.memsize; uname -m; df -h / | tail -1; } > out/probe.txt 2>&1
+          mkdir -p out/shots out/test-results
+          brew install xcodegen
+
+      - name: Tests on the simulator
+        id: tests
+        continue-on-error: true
+        run: ./gradlew -p ios iosSimulatorArm64Test --console=plain 2>&1 | tee out/tests.log
+
+      - name: Test results
+        if: always()
+        run: cp -R ios/build/test-results/. out/test-results/ 2>/dev/null || true
+
+      - name: Xcode project
+        run: cd ios/iosApp && xcodegen generate
+
+      - name: App for the simulator
+        id: sim
+        run: |
+          xcodebuild -project ios/iosApp/AletschNavi.xcodeproj -scheme AletschNavi -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build/sim \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO build > out/xcode-sim.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" out/xcode-sim.log | head -80 || true
+          test -d build/sim/Build/Products/Debug-iphonesimulator/AletschNavi.app
+
+      - name: Screens on the simulator
+        if: steps.sim.outcome == 'success'
+        continue-on-error: true
+        run: |
+          APP=build/sim/Build/Products/Debug-iphonesimulator/AletschNavi.app
+          UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k,v in sorted(d.items()) if 'iOS-18' in k for x in v if x['name']=='iPhone 16'][-1])")
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularMode active --cellularBars 4 --wifiBars 3 || true
+          xcrun simctl install "$UDID" "$APP"
+          xcrun simctl privacy "$UDID" grant location de.aletschnavi.app || true
+          xcrun simctl location "$UDID" set 46.3907,8.0631 || true
+          shot() {
+            n=$1; shift
+            xcrun simctl terminate "$UDID" de.aletschnavi.app 2>/dev/null || true
+            xcrun simctl launch --stdout="$PWD/out/shots/$n.out.txt" --stderr="$PWD/out/shots/$n.err.txt" "$UDID" de.aletschnavi.app "$@" || true
+            sleep 15
+            xcrun simctl io "$UDID" screenshot "out/shots/$n.png" || true
+          }
+          shot 01_navi -tab 0 -goal BA -start BH
+          shot 02_navi_gps -tab 0 -goal FA -start gps
+          shot 03_karte -tab 1
+          shot 04_status -tab 2
+          shot 05_status_pisten -tab 2 -section 1
+          xcrun simctl ui "$UDID" appearance dark || true
+          shot 06_karte_dunkel -tab 1
+          shot 07_navi_dunkel -tab 0
+          xcrun simctl spawn "$UDID" log show --last 10m --predicate 'process == "AletschNavi"' --style compact > out/shots/system.log 2>&1 || true
+          cp ~/Library/Logs/DiagnosticReports/AletschNavi* out/shots/ 2>/dev/null || true
+
+      - name: App for iPhones (unsigned .ipa)
+        if: env.RELEASE == 'true'
+        run: |
+          xcodebuild -project ios/iosApp/AletschNavi.xcodeproj -scheme AletschNavi -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dev ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build > out/xcode-device.log 2>&1 || true
+          grep -E "error:|BUILD (SUCCEEDED|FAILED)" out/xcode-device.log | head -80 || true
+          APP=build/dev/Build/Products/Release-iphoneos/AletschNavi.app
+          test -d "$APP"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          zip -qry out/Aletsch-Navi-iOS.ipa Payload
+          ls -la out/Aletsch-Navi-iOS.ipa
+
+      - name: GitHub release
+        if: env.RELEASE == 'true' && steps.tests.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create ios-v2.2 out/Aletsch-Navi-iOS.ipa --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "Aletsch Navi 2.2 für iPhone" --notes-file ios/RELEASE.md \
+          || gh release upload ios-v2.2 out/Aletsch-Navi-iOS.ipa --clobber --repo "${{ github.repository }}"
+
       - name: Publish results
         if: always()
         run: |
+          echo "tests=${{ steps.tests.outcome }} sim=${{ steps.sim.outcome }} release=$RELEASE run=${{ github.run_id }} sha=${{ github.sha }}" > out/summary.txt
           cd out
           git init -q -b ios-ci
           git config user.name "github-actions"
           git config user.email "github-actions@users.noreply.github.com"
           git add -A
-          git commit -q -m "CI ${GITHUB_RUN_NUMBER}"
+          git commit -q -m "CI ${{ github.run_number }}"
           git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ios-ci

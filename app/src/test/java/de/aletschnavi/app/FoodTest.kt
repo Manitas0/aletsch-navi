@@ -28,7 +28,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 
 /** Places to eat, and pauses on the way, with the report of 18 December 2026 (a Friday). */
 @RunWith(RobolectricTestRunner::class)
@@ -38,11 +38,11 @@ class FoodTest {
     private val snap = Snapshot(status, System.currentTimeMillis())
     private val osm by lazy { SkiData.load(ApplicationProvider.getApplicationContext()) }
     private val foods by lazy { FoodData.load(ApplicationProvider.getApplicationContext(), Network::name) }
-    private val friday = LocalDate.of(2026, 12, 18)
-    private val monday = LocalDate.of(2026, 12, 21)
+    private val friday = Day(2026, 12, 18)
+    private val monday = Day(2026, 12, 21)
     private fun food(name: String) = foods.single { it.name == name }
     // With the train and the walks, as many restaurants as possible can be reached.
-    private fun ui(q: Query, now: Int, day: LocalDate = friday) = buildUi(snap, now, q.copy(means = Means.entries.toSet()), osm, foods = foods, day = day)
+    private fun ui(q: Query, now: Int, day: Day = friday) = buildUi(snap, now, q.copy(means = Means.entries.toSet()), osm, foods = foods, day = day)
     private val planner by lazy { Planner(Ski(status.lifts, status.slopes, status.walks), Options()) }
 
     @Test fun theDataHoldsTogether() {

@@ -1,6 +1,6 @@
 package de.aletschnavi.app.data
 
-import android.content.Context
+import de.aletschnavi.app.platform.readAsset
 import de.aletschnavi.app.nav.Edge
 import de.aletschnavi.app.nav.LatLon
 import de.aletschnavi.app.nav.LiftLine
@@ -55,8 +55,9 @@ class SkiData(
     companion object {
         val EMPTY = SkiData(emptyList(), emptyMap(), emptyList(), emptyList(), emptyMap())
 
-        fun load(context: Context): SkiData = runCatching {
-            parse(context.assets.open("aletsch_ski.json").bufferedReader().use { it.readText() })
+        /** From the app's files; [context] is the Android Context (nothing on iOS). */
+        fun load(context: Any? = null): SkiData = runCatching {
+            parse(readAsset(context, "aletsch_ski.json").decodeToString())
         }.getOrDefault(EMPTY)
 
         fun parse(text: String): SkiData {

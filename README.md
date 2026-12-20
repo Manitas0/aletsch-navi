@@ -1,6 +1,6 @@
 # Aletsch Navi
 
-Android-App für die Aletsch Arena: Status der Schlittelpiste Fiescheralp – Lax, alle Lifte und Pisten live, eine Karte mit deinem Standort, Restaurants und eine Navi mit GPS, die nur über offene Lifte und Pisten plant – auch mit Mittagspause unterwegs.
+App für Android und iPhone für die Aletsch Arena: Status der Schlittelpiste Fiescheralp – Lax, alle Lifte und Pisten live, eine Karte mit deinem Standort, Restaurants und eine Navi mit GPS, die nur über offene Lifte und Pisten plant – auch mit Mittagspause unterwegs.
 
 ## Installieren (APK)
 
@@ -13,6 +13,14 @@ Android-App für die Aletsch Arena: Status der Schlittelpiste Fiescheralp – La
 5. Widget: Startbildschirm lange drücken → **Widgets** → **Aletsch Navi**.
 
 Braucht Android 8.0 oder neuer.
+
+## iPhone und iPad (ohne App Store)
+
+Die iOS-App ist dieselbe App aus demselben Kotlin-Code (Compose Multiplatform). GitHub baut sie auf seinen Macs: `.ipa` unter den [Releases](../../releases) (Tag `ios-v…`). Die Datei ist nicht signiert; du installierst sie kostenlos mit **Sideloadly** oder **AltStore** von einem Windows-PC oder Mac aus, mit deiner Apple-ID. Die Schritte stehen in [`ios/RELEASE.md`](ios/RELEASE.md).
+
+- Mit einer kostenlosen Apple-ID läuft die App 7 Tage, dann neu signieren; höchstens 3 solche Apps gleichzeitig. Ab iOS 16 muss der Entwicklermodus an sein.
+- Standort nur, solange die App offen ist; die Warnungen vor schliessenden Liften kommen als Mitteilung. Ein Startbildschirm-Widget gibt es nur auf Android.
+- Braucht iOS 15 oder neuer.
 
 ## Was die App kann
 
@@ -75,6 +83,15 @@ Die mitgelieferte APK ist mit einem Debug-Schlüssel signiert. Baust du selbst, 
 
 Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statusbericht; ohne Internet zeigt er den gespeicherten Stand.
 
+**iOS** braucht einen Mac mit Xcode 16, JDK 17 und [XcodeGen](https://github.com/yonaskolb/XcodeGen):
+
+```
+./gradlew -p ios iosSimulatorArm64Test    # die gemeinsamen Rechnungen auf dem Simulator, gegen parity.tsv von Android
+cd ios/iosApp && xcodegen generate         # AletschNavi.xcodeproj; Xcode baut das Kotlin-Framework selbst mit Gradle
+```
+
+Der Workflow `.github/workflows/ios.yml` macht das auf GitHub: Tests, Bilder der Bildschirme auf dem Simulator (Branch `ios-ci`) und mit `[ios-release]` in der Commit-Nachricht die unsignierte `.ipa` als Release. Es braucht dafür keine Schlüssel.
+
 ## Daten und Quellen
 
 - **Statusbericht**: öffentlicher Winter-Statusbericht von [aletscharena.ch](https://www.aletscharena.ch), von der App direkt geladen. `app/src/test/resources/winter.html` enthält nur die Statuszeilen vom 18.12.2026 als Testdaten.
@@ -94,6 +111,8 @@ Ein Test (`AppStartTest`) startet die ganze App und lädt dabei den echten Statu
 - `nav/`: Netz der Stationen, Lifte, Pisten, Wege und Fahrplan des Zugs (`Network`), Routenplaner mit Pausen (`Planner`), GPS-Zuordnung auf die genauen Linien (`Geo`)
 - `map/`: Karte: Untergrund (`BaseMap`), Lifte, Pisten und Route im Zustand des Berichts, Antippen (`Live`); Gelände (`Terrain`), Schutzgebiete (`Zone`), Relief und Hangneigung (`Layers`), Freeride-Linien (`Freeride`) und was ein Tipp dafür setzt (`FreerideTap`)
 - `tools/`: `aletsch_ski.py` rechnet die genauen Linien aller Pisten, Lifte, Wege und der Bahn und die Zeiten der Navi (aus OpenStreetMap, BAV, swissTLM3D, ASTRA und swissALTI3D), `osm_map.py` baut die Karte, `terrain.py` das Gelände aus swissALTI3D und den Schutzgebieten, `food_places.py` ordnet die Restaurants der nächsten Station zu. Die Rohdaten lädt man selbst; sie sind nicht im Projekt.
-- `ui/`: Compose-Oberfläche und ViewModel. Gestaltet nach dem Schweizer Wegweiser und Fahrplan (`Theme`, `Swiss`): der Start als weisse Standorttafel mit Höhe, das Ziel als gelbe Richtungstafel mit Reisezeit, Haarlinien statt Kästen, die Schrift Archivo mit Tabellenziffern, Farbe nur für Pisten, offen/zu und die Route
+- `platform/`: was der gemeinsame Code vom Handy braucht (Zeit in der Schweiz, Dateien der App, Bilder, Zahlen); Android in `*Android.kt`, iOS in `ios/src/iosMain`
+- `ui/`: Compose-Oberfläche, für Android und iOS gemeinsam (`AppModel`, `AppFrame`); nur Android: `AppViewModel`, `App` (Berechtigungen). Gestaltet nach dem Schweizer Wegweiser und Fahrplan (`Theme`, `Swiss`): der Start als weisse Standorttafel mit Höhe, das Ziel als gelbe Richtungstafel mit Reisezeit, Haarlinien statt Kästen, die Schrift Archivo mit Tabellenziffern, Farbe nur für Pisten, offen/zu und die Route
 - `work/`: Hintergrund-Update und Warnungen (WorkManager)
-- `widget/`: Startbildschirm-Widget (Glance)
+- `widget/`: Startbildschirm-Widget (Glance), nur Android
+- `ios/`: die iOS-App: Gradle-Build mit Compose Multiplatform, der alle gemeinsamen Dateien aus `app/src/main/java` nimmt (ohne die nur für Android), die iOS-Teile (`IosHost`: Core Location, NSURLSession, Mitteilungen; `org/json` wie auf Android) und das Xcode-Projekt (`iosApp/project.yml`)

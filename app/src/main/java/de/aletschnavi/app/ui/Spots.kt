@@ -3,7 +3,7 @@ package de.aletschnavi.app.ui
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.OpeningHours
 import de.aletschnavi.app.nav.Network
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 
 /** A place to go: a station of the network, or a place to eat near one, reached on foot in [walk] minutes from [place]. */
 data class Spot(val key: String, val name: String, val place: String, val walk: Int, val food: Food? = null)
@@ -23,8 +23,8 @@ class Spots(val foods: List<Food>) {
 }
 
 /** Whether [food] is open on [day] at minute [minute] of the day, by OpenStreetMap; null where the hours are not known. */
-fun openAt(food: Food, day: LocalDate, minute: Int): OpeningHours.State? {
+fun openAt(food: Food, day: Day, minute: Int): OpeningHours.State? {
     val oh = food.openingHours ?: return null
     // Times past midnight belong to the day before (a route can end after midnight only in theory).
-    return oh.at(day.dayOfWeek.value, day.monthValue, minute.coerceIn(0, 1439))
+    return oh.at(day.dow, day.month, minute.coerceIn(0, 1439))
 }

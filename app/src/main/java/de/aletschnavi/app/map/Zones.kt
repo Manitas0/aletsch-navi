@@ -1,6 +1,6 @@
 package de.aletschnavi.app.map
 
-import android.content.Context
+import de.aletschnavi.app.platform.readAsset
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -28,8 +28,9 @@ class Zone(val name: String, val kind: String, val binding: Boolean, val rings: 
     }
 
     companion object {
-        fun load(context: Context): List<Zone> = runCatching {
-            parse(context.assets.open("aletsch_protected.json").bufferedReader().use { it.readText() })
+        /** From the app's files; [context] is the Android Context (nothing on iOS). */
+        fun load(context: Any? = null): List<Zone> = runCatching {
+            parse(readAsset(context, "aletsch_protected.json").decodeToString())
         }.getOrDefault(emptyList())
 
         fun parse(json: String): List<Zone> {

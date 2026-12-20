@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 import de.aletschnavi.app.data.Food
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.nav.Network
@@ -61,7 +61,7 @@ import de.aletschnavi.app.nav.Planner
 /** Choosing a place: full screen, searchable, grouped by village; for the start also "my position"; places to eat on their own tab. */
 @Composable
 fun PlacePicker(
-    title: String, allowGps: Boolean, foods: List<Food>, day: LocalDate, now: Int,
+    title: String, allowGps: Boolean, foods: List<Food>, day: Day, now: Int,
     onPick: (String?) -> Unit, onDismiss: () -> Unit, initialFood: Boolean = false,
 ) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -73,7 +73,7 @@ fun PlacePicker(
 
 @Composable
 fun PlacePickerContent(
-    title: String, allowGps: Boolean, foods: List<Food>, day: LocalDate, now: Int,
+    title: String, allowGps: Boolean, foods: List<Food>, day: Day, now: Int,
     onPick: (String?) -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier, initialFood: Boolean = false,
 ) {
     var search by remember { mutableStateOf("") }

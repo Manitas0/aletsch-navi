@@ -23,13 +23,13 @@ import de.aletschnavi.app.data.OpeningHours
 import de.aletschnavi.app.data.hhmm
 import de.aletschnavi.app.nav.Network
 import de.aletschnavi.app.nav.Planner
-import java.time.LocalDate
+import de.aletschnavi.app.data.Day
 
 /** A closing time: midnight is "24:00", later ones are the next day's. */
 fun closing(m: Int): String = if (m == 1440) "24:00" else hhmm(m)
 
 /** What OpenStreetMap says about [food] now, in a few words, and whether it is open; null where it says nothing. */
-fun foodNow(food: Food, day: LocalDate, now: Int): Pair<String, Boolean>? = when (val s = openAt(food, day, now)) {
+fun foodNow(food: Food, day: Day, now: Int): Pair<String, Boolean>? = when (val s = openAt(food, day, now)) {
     is OpeningHours.State.Open -> "bis ${closing(s.until)}" to true
     is OpeningHours.State.Closed -> (s.opens?.let { "ab ${hhmm(it)}" } ?: "zu") to false
     else -> null

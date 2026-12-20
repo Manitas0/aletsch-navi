@@ -12,12 +12,9 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.text.font.Font
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.aletschnavi.app.R
 
 /*
  * The look of a Swiss signpost and timetable: white paper, black type, hairlines, and the yellow of the hiking
@@ -100,14 +97,6 @@ object LevelColors {
         }
     }
 }
-
-/** Archivo: a grotesque in the line of the Swiss posters and timetables, with figures that stand in columns. */
-val Archivo = FontFamily(
-    Font(R.font.archivo_regular, FontWeight.Normal),
-    Font(R.font.archivo_medium, FontWeight.Medium),
-    Font(R.font.archivo_semibold, FontWeight.SemiBold),
-    Font(R.font.archivo_bold, FontWeight.Bold),
-)
 
 /** Figures of equal width, so that times stand in a column like on a departure board. */
 val Tabular = TextStyle(fontFeatureSettings = "tnum")
