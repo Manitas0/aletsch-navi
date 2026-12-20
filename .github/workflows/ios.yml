@@ -1,0 +1,30 @@
+name: iOS
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  probe:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Probe
+        run: |
+          mkdir -p out
+          { sw_vers; echo; xcodebuild -version; echo; ls /Applications | grep -i xcode; echo; xcrun simctl list runtimes; echo; xcrun simctl list devices available | head -80; echo; java -version 2>&1; echo "JAVA_HOME_17=$JAVA_HOME_17_arm64 JAVA_HOME_21=$JAVA_HOME_21_arm64"; ls /Users/runner/hostedtoolcache/Java_* 2>/dev/null; echo; which xcodegen || echo "no xcodegen"; brew --version | head -1; sysctl -n hw.ncpu; sysctl -n hw.memsize; uname -m; df -h / | tail -1; } > out/probe.txt 2>&1
+      - name: Publish results
+        if: always()
+        run: |
+          cd out
+          git init -q -b ios-ci
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add -A
+          git commit -q -m "CI ${GITHUB_RUN_NUMBER}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" ios-ci
