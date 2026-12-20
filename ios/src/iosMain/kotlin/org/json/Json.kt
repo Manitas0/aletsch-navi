@@ -1,4 +1,9 @@
+@file:OptIn(ExperimentalObjCRefinement::class)
+
 package org.json
+
+import kotlin.experimental.ExperimentalObjCRefinement
+import kotlin.native.HiddenFromObjC
 
 /*
  * Android's org.json, as far as the shared code uses it, for the iOS build: the same names and the same rules (numbers
@@ -87,7 +92,8 @@ class JSONObject {
     }
 
     companion object {
-        /** JSON's null, as Android has it. */
+        /** JSON's null, as Android has it. Not for Swift: there NULL is C's. */
+        @HiddenFromObjC
         val NULL: Any = JsonNull
     }
 }
